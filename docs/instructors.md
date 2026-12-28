@@ -14,6 +14,12 @@ An instructor can still be a participant when also listed in a country table.
 
 Review and edit instructors in the import preview before uploading. Only names
 are mandatory. Workbooks without `tableInst` continue to import normally.
+When representing country is missing, a single recorded citizenship supplies a
+suggestion. The country field is red and labeled for review. Check **Country
+reviewed** after confirming or correcting it. Until then, the country remains
+red in the instructor directory, profile and event roster, including after
+import. Saving a preview keeps this review flag. Multiple distinct citizenships
+are left blank for manual selection, and explicit country values take priority.
 For an event that already exists, choose **Import instructors only** in the
 preview. This adds to the instructor roster, preserving event details and
 participant attendance. Repeating that action does not duplicate the links.
@@ -22,8 +28,10 @@ Profiles live in `instructors`; events store their IDs in `instructors`.
 IDs are deterministic UUIDs from the case/whitespace normalized name and country.
 Accents remain significant. Matching name and country reuse a profile across
 events. Blank fields do not erase previously stored contact information.
-Different or newly supplied countries produce separate profiles; review the
-country consistently when reimporting. Same-name instructors from the same
+Adding a country to a previously blank profile retains its ID and event links.
+Subsequent imports preserve a country already reviewed. Different known
+countries produce separate profiles; review the country consistently when
+reimporting. Same-name instructors from the same
 country currently share a profile. A future identity review workflow may be
 needed if such a collision occurs.
 
@@ -45,9 +53,10 @@ PFE25M1 remains supported: `tableInst` contains six instructor names, with the
 lookup tables on `Main Online` and `Participants List`.
 
 Both supplied samples passed structure validation and read-only parsing.
-PFE26M5 leaves the instructors' Country cells blank; those values stay empty
-for review, while their positions, organizations and contact details come from
-MAIN ONLINE. Missing cells never become the text `None` or `nan` in instructor
+PFE26M5 leaves the instructors' Country cells blank; both receive United States
+from their recorded citizenship, marked red for review. Positions,
+organizations and contact details also come from MAIN ONLINE. Missing cells
+never become the text `None` or `nan` in instructor
 profiles. A country in ParticipantsLista is also used when MAIN ONLINE has no
 country for the instructor.
 

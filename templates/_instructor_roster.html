@@ -1,11 +1,11 @@
 <div class="table-responsive">
   <table class="table table-striped align-middle">
-    <thead><tr><th scope="col">Name</th><th scope="col">Country</th><th scope="col">Position</th><th scope="col">Organization</th></tr></thead>
+    <thead><tr><th scope="col">Name</th><th scope="col">Representing country</th><th scope="col">Position</th><th scope="col">Organization</th></tr></thead>
     <tbody>
     {% for instructor in instructors %}
       <tr>
         <td><a href="{{ request.script_root }}/instructors/{{ instructor.iid|urlencode }}">{{ instructor.name }}</a></td>
-        <td>{{ instructor.country or '—' }}</td><td>{{ instructor.position or '—' }}</td><td>{{ instructor.organization or '—' }}</td>
+        <td{% if instructor.country_needs_review %} class="text-danger"{% endif %}>{{ instructor.country or '—' }}{% if instructor.country_needs_review %}<small class="d-block">From citizenship — review needed</small>{% endif %}</td><td>{{ instructor.position or '—' }}</td><td>{{ instructor.organization or '—' }}</td>
       </tr>
     {% endfor %}
     </tbody>

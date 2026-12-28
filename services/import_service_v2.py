@@ -52,6 +52,7 @@ from domain.models.event import Event, EventType
 from domain.models.event_participant import DocType, EventParticipant
 from domain.models.participant import Grade, Participant
 from domain.models.instructor import Instructor
+from services.imports.instructors import country_from_citizenships
 from repositories.participant_repository import ParticipantRepository
 from services.xlsx_tables_inspector import list_tables, TableRef
 from utils.country_resolver import COUNTRY_TABLE_MAP, resolve_country_flexible, get_country_cid_by_name, \
@@ -604,10 +605,15 @@ def parse_for_commit(path: str, *, preview_only: bool = True) -> dict:
                     return ""
 
                 country_raw = instructor_cell("Country", "Representing country") or p_list.get("country") or p_comp.get("country") or ""
+                country_needs_review = False
+                if not country_raw:
+                    country_raw = country_from_citizenships(p_list.get("citizenships"))
+                    country_needs_review = bool(country_raw)
                 country_res = resolve_country_flexible(country_raw) if country_raw else None
                 instructor = Instructor(
                     name=ordered,
                     country=(country_res.get("country") if country_res else None) or country_raw,
+                    country_needs_review=country_needs_review,
                     position=instructor_cell("Position") or p_comp.get("position") or p_list.get("position_online") or "",
                     organization=instructor_cell("Organization") or p_list.get("organization") or "",
                     email=instructor_cell("Email", "Email address") or p_comp.get("email") or p_list.get("email_list") or "",
@@ -616,6 +622,8 @@ def parse_for_commit(path: str, *, preview_only: bool = True) -> dict:
                 values = instructor.model_dump(exclude={"iid"})
                 previous = instructors.setdefault(instructor.iid, values)
                 previous.update({field: value for field, value in values.items() if value and not previous.get(field)})
+                if not country_needs_review:
+                    previous["country_needs_review"] = False
                 continue
 
             # --- Base attendee record ---

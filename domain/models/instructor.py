@@ -18,6 +18,7 @@ class Instructor(BaseModel):
     organization: str = ""
     email: str = ""
     phone: str = ""
+    country_needs_review: bool = False
 
     @field_validator(*INSTRUCTOR_FIELDS, mode="before")
     @classmethod

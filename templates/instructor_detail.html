@@ -5,7 +5,7 @@
 <h1>{{ instructor.name }}</h1>
 <dl class="row">
   {% for field in ['country', 'position', 'organization', 'email', 'phone'] %}
-  <dt class="col-sm-3">{{ field|capitalize }}</dt><dd class="col-sm-9">{{ instructor[field] or '—' }}</dd>
+  <dt class="col-sm-3">{{ 'Representing country' if field == 'country' else field|capitalize }}</dt><dd class="col-sm-9{% if field == 'country' and instructor.country_needs_review %} text-danger{% endif %}">{{ instructor[field] or '—' }}{% if field == 'country' and instructor.country_needs_review %}<small class="d-block">From citizenship — review needed</small>{% endif %}</dd>
   {% endfor %}
 </dl>
 <h2 class="h4">Events taught</h2>

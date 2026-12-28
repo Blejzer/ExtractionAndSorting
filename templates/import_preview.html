@@ -141,8 +141,16 @@
             <div class="row g-3">
             {% for field in instructor_fields %}
             <div class="col-md-6 col-lg-4">
-                <label class="form-label" for="instructor_{{ instructor_index }}_{{ field }}">{{ field|capitalize }}</label>
-                <input class="form-control" id="instructor_{{ instructor_index }}_{{ field }}" name="instructors[{{ instructor_index }}][{{ field }}]" type="text" value="{{ instructor.get(field, '') }}">
+                {% set country_review = field == 'country' and instructor.get('country_needs_review') %}
+                <label class="form-label" for="instructor_{{ instructor_index }}_{{ field }}">{{ 'Representing country' if field == 'country' else field|capitalize }}</label>
+                <input class="form-control{% if country_review %} border-danger text-danger{% endif %}" id="instructor_{{ instructor_index }}_{{ field }}" name="instructors[{{ instructor_index }}][{{ field }}]" type="text" value="{{ instructor.get(field, '') }}"{% if country_review %} aria-describedby="instructor_{{ instructor_index }}_country_review_note"{% endif %}>
+                {% if country_review %}
+                <p class="small text-danger mb-1" id="instructor_{{ instructor_index }}_country_review_note">Taken from citizenship. Review the representing country.</p>
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="instructor_{{ instructor_index }}_country_reviewed" name="instructors[{{ instructor_index }}][country_reviewed]" value="1">
+                    <label class="form-check-label" for="instructor_{{ instructor_index }}_country_reviewed">Country reviewed</label>
+                </div>
+                {% endif %}
             </div>
             {% endfor %}
             </div>

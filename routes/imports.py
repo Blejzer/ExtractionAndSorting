@@ -320,11 +320,17 @@ def preview(preview_name: str):
                             snapshot[field] = updated_participant.get(field)
 
         data["event"] = updated_event
-        data["instructors"] = [
-            {field: form.get(f"instructors[{idx}][{field}]", instructor.get(field, "")).strip()
-             for field in INSTRUCTOR_FIELDS}
-            for idx, instructor in enumerate(instructors)
-        ]
+        data["instructors"] = []
+        for idx, instructor in enumerate(instructors):
+            updated_instructor = {
+                field: form.get(f"instructors[{idx}][{field}]", instructor.get(field, "")).strip()
+                for field in INSTRUCTOR_FIELDS
+            }
+            updated_instructor["country_needs_review"] = (
+                bool(instructor.get("country_needs_review"))
+                and form.get(f"instructors[{idx}][country_reviewed]") != "1"
+            )
+            data["instructors"].append(updated_instructor)
         data["participants"] = updated_participants
         data["participants_count"] = len(updated_participants)
         data["participant_events"] = participant_events

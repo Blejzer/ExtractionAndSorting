@@ -184,7 +184,7 @@ def build_lookup_main_online(df_online: pd.DataFrame, *, translate_fields: bool 
             "birth_country": birth_country_raw,
             "citizenships": [
                 normalize_text(x)
-                for x in re.split(r"[;,]", str(row.get(col("Citizenship(s)"), "")))
+                for x in re.split(r"[;,]", _cell_text(row.get(col("Citizenship(s)"))))
                 if normalize_text(x)
             ],
             "email_list": _cell_text(row.get(col("Email address"))),

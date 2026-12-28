@@ -253,6 +253,7 @@ def test_instructors_only_rejects_missing_event_and_mismatched_id(storage):
 def test_repository_uses_unique_id_and_does_not_erase_blank_fields():
     repo = InstructorRepository()
     repo.collection = MagicMock()
+    repo.collection.find_one.return_value = None
     session = object()
     person = repo.save(Instructor(name="Jane Sample"), session=session)
     query, update = repo.collection.update_one.call_args.args
