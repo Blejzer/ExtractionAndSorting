@@ -51,6 +51,8 @@
 
             <dt class="col-5">Participants</dt>
             <dd class="col-7">{{ participants|length }}</dd>
+            <dt class="col-5">Instructors</dt>
+            <dd class="col-7">{{ instructors|length }}</dd>
           </dl>
           {% if test_statistics.pre.count or test_statistics.post.count %}
           <hr>
@@ -76,6 +78,15 @@
     </div>
 
     <div class="col-lg-8">
+      <section class="mb-4" aria-label="Instructor roster">
+        <h2 class="h4 mb-3">Instructor roster</h2>
+        {% if instructors %}
+          {% include '_instructor_roster.html' %}
+        {% else %}
+          <p class="text-muted">No instructors recorded for this event.</p>
+        {% endif %}
+        <a class="small" href="{{ request.script_root }}/imports">Import instructors from a Master Tracer workbook</a>
+      </section>
       <h2 class="h4 mb-3">Participant roster</h2>
 
       {% if participants %}

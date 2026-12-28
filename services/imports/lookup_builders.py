@@ -22,6 +22,13 @@ TRANSLATED_FIELDS = ("travel_doc_issued_by", "organization", "unit", "rank", "bi
 TRANSLATION_WORKERS = 5
 
 
+def _cell_text(value: object) -> str:
+    """Keep empty Excel cells empty instead of importing 'None' or 'nan'."""
+    if value is None or pd.isna(value):
+        return ""
+    return normalize_text(str(value))
+
+
 def translate_participant_records(records: list[dict]) -> None:
     """Translate distinct nonempty values concurrently for one import only."""
     texts = dict.fromkeys(
@@ -83,21 +90,23 @@ def build_lookup_participantslista(df_positions: pd.DataFrame) -> Dict[str, Dict
     pos_col = next((c for c in df_positions.columns if "position" in c.lower()), None)
     phone_col = next((c for c in df_positions.columns if "phone" in c.lower()), None)
     email_col = next((c for c in df_positions.columns if "email" in c.lower()), None)
+    country_col = next((c for c in df_positions.columns if c.strip().casefold() == "country"), None)
 
     look: Dict[str, Dict[str, str]] = {}
     if not name_col:
         return look
 
     for _, row in df_positions.iterrows():
-        raw = normalize_text(str(row.get(name_col, "")))
+        raw = _cell_text(row.get(name_col))
         key = _name_key_from_raw(raw)
         if not key:
             continue
         phone_value = normalize_phone(row.get(phone_col, "")) if phone_col else None
         look[key] = {
-            "position": normalize_text(str(row.get(pos_col, ""))) if pos_col else "",
+            "position": _cell_text(row.get(pos_col)) if pos_col else "",
             "phone": phone_value or "",
-            "email": normalize_text(str(row.get(email_col, ""))) if email_col else "",
+            "email": _cell_text(row.get(email_col)) if email_col else "",
+            "country": _cell_text(row.get(country_col)) if country_col else "",
         }
     return look
 
@@ -118,9 +127,9 @@ def build_lookup_main_online(df_online: pd.DataFrame, *, translate_fields: bool 
 
     look: Dict[str, Dict[str, object]] = {}
     for _, row in df_online.iterrows():
-        first = normalize_text(str(row.get(col("Name")) or ""))
-        middle = normalize_text(str(row.get(col("Middle name")) or ""))
-        last = normalize_text(str(row.get(col("Last name")) or ""))
+        first = _cell_text(row.get(col("Name")))
+        middle = _cell_text(row.get(col("Middle name")))
+        last = _cell_text(row.get(col("Last name")))
 
         if not first and not last:
             continue
@@ -167,6 +176,8 @@ def build_lookup_main_online(df_online: pd.DataFrame, *, translate_fields: bool 
 
         entry = {
             "name": _to_app_display_name(" ".join([first, middle, last]).strip()),
+            "country": _cell_text(row.get(col("Country"))),
+            "position_online": _cell_text(row.get(col("Position"))),
             "gender": gender,
             "dob": row.get(col("Date of Birth (DOB)")),
             "pob": normalize_text(str(row.get(col("Place Of Birth (POB)"), ""))),
@@ -176,7 +187,7 @@ def build_lookup_main_online(df_online: pd.DataFrame, *, translate_fields: bool 
                 for x in re.split(r"[;,]", str(row.get(col("Citizenship(s)"), "")))
                 if normalize_text(x)
             ],
-            "email_list": normalize_text(str(row.get(col("Email address"), ""))),
+            "email_list": _cell_text(row.get(col("Email address"))),
             "phone_list": phone_list_value,
             "travel_doc_type": travel_doc_type_raw,
             "travel_doc_number": normalize_text(str(row.get(col("Traveling document number"), ""))),
@@ -188,7 +199,7 @@ def build_lookup_main_online(df_online: pd.DataFrame, *, translate_fields: bool 
             "traveling_from_declared": normalize_text(str(row.get(col("Traveling from"), ""))),
             "returning_to": normalize_text(str(row.get(col("Returning to"), ""))),
             "diet_restrictions": normalize_text(str(row.get(col("Diet restrictions"), ""))),
-            "organization": normalize_text(str(row.get(col("Organization"), ""))),
+            "organization": _cell_text(row.get(col("Organization"))),
             "unit": normalize_text(str(row.get(col("Unit"), ""))),
             "rank": normalize_text(str(row.get(col("Rank"), ""))),
             "intl_authority": normalize_text(str(row.get(col("Authority"), ""))),

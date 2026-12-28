@@ -44,6 +44,16 @@ class EventRepository:
         doc = self.collection.find_one({"eid": eid})
         return Event.from_mongo(doc) if doc else None
 
+    def find_by_instructor(self, iid: str) -> List[Event]:
+        return [Event.from_mongo(doc) for doc in self.collection.find({"instructors": iid}).sort("eid", -1)]
+
+    def add_instructors(self, eid: str, instructor_ids: List[str], *, session=None) -> Optional[Event]:
+        doc = self.collection.find_one_and_update(
+            {"eid": eid}, {"$addToSet": {"instructors": {"$each": list(dict.fromkeys(instructor_ids))}}},
+            return_document=True, session=session,
+        )
+        return Event.from_mongo(doc) if doc else None
+
     def update(self, eid: str, data: Dict[str, Any], *, session=None) -> Optional[Event]:
         """Update fields for an event and return the updated event."""
         fields = [field for field in ("participants", "participant_ids") if field in data]

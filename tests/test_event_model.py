@@ -49,6 +49,7 @@ def test_event_to_from_mongo_roundtrip():
         "type": "Training",
         "cost": 123.45,
         "participants": ["p001", "p002"],
+        "instructors": [],
         "created_at": ts,
         "updated_at": ts,
         "_audit": [

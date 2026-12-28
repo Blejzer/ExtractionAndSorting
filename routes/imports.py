@@ -14,7 +14,9 @@ from services.import_service_v2 import (
     validate_excel_file_for_import,
     parse_for_commit,   # heavy parse happens only in /imports/proceed
 )
-from services.upload_service import UploadError, upload_preview_file
+from services.upload_service import UploadError, upload_preview_file, upload_preview_data
+from domain.models.instructor import INSTRUCTOR_FIELDS
+from repositories.event_repository import EventRepository
 from repositories.participant_repository import ParticipantRepository
 from services.imports.participant_review import annotate_participant_reviews, PROFILE_FIELDS, ReviewMatchError
 from utils.document_dates import document_date_errors
@@ -190,6 +192,7 @@ def proceed_parse():
                     "event": event_clean,
                     "participants": participants,
                     "participant_events": participant_events_preview,
+                    "instructors": preview_bundle.get("instructors", []),
                     "participants_count": len(participants),
                     "participant_events_count": len(participant_events_preview),
                     "generated_at": datetime.now(UTC).isoformat() + "Z",
@@ -254,8 +257,13 @@ def preview(preview_name: str):
     event = data.get("event", {})
     participants = data.get("participants", [])
     participant_events = data.get("participant_events", [])
+    instructors = data.get("instructors", [])
+    existing_event = EventRepository().find_by_eid(event.get("eid", ""))
     try:
-        participants = annotate_participant_reviews(participants, ParticipantRepository())
+        # Existing events accept instructors only. Unrelated participant
+        # identity conflicts must not prevent reviewing their instructor roster.
+        if not (existing_event and instructors):
+            participants = annotate_participant_reviews(participants, ParticipantRepository())
     except ReviewMatchError as exc:
         flash(str(exc), "warning")
         return redirect(url_for("imports.upload_form"))
@@ -312,6 +320,11 @@ def preview(preview_name: str):
                             snapshot[field] = updated_participant.get(field)
 
         data["event"] = updated_event
+        data["instructors"] = [
+            {field: form.get(f"instructors[{idx}][{field}]", instructor.get(field, "")).strip()
+             for field in INSTRUCTOR_FIELDS}
+            for idx, instructor in enumerate(instructors)
+        ]
         data["participants"] = updated_participants
         data["participants_count"] = len(updated_participants)
         data["participant_events"] = participant_events
@@ -324,9 +337,15 @@ def preview(preview_name: str):
         flash("Preview updated.", "success")
 
         upload_now = form.get("upload_now")
-        if upload_now and upload_now != "0":
+        instructors_only = form.get("upload_instructors_only") == "1"
+        if instructors_only or (upload_now and upload_now != "0"):
             try:
-                result = upload_preview_file(path)
+                if instructors_only:
+                    if existing_event is None:
+                        raise UploadError("The event must already exist to import instructors only.")
+                    result = upload_preview_data(data, existing_event_id=existing_event.eid, instructors_only=True)
+                else:
+                    result = upload_preview_file(path)
             except UploadError as exc:
                 flash(str(exc), "danger")
             except Exception as exc:  # pragma: no cover - unexpected failure
@@ -334,10 +353,10 @@ def preview(preview_name: str):
                 flash(f"Upload failed: {exc}", "danger")
             else:
                 flash(
-                    f"Event {result['event'].eid} uploaded successfully.",
+                    f"Instructors added to event {result['event'].eid}." if instructors_only else f"Event {result['event'].eid} uploaded successfully.",
                     "success",
                 )
-                return redirect(url_for("events.show_events"))
+                return redirect(url_for("events.event_detail", eid=result['event'].eid) if instructors_only else url_for("events.show_events"))
         return redirect(url_for("imports.preview", preview_name=preview_name))
 
     return render_template(
@@ -345,8 +364,11 @@ def preview(preview_name: str):
         event=event,
         participants=participants,
         participant_events=participant_events,
+        instructors=instructors,
+        instructor_fields=INSTRUCTOR_FIELDS,
+        instructor_existing_event=existing_event,
         preview_name=preview_name,
         profile_fields=PROFILE_FIELDS,
         transport_choices=[transport.value for transport in Transport],
-        event_errors=event_errors(event),
+        event_errors={} if existing_event and instructors else event_errors(event),
     )

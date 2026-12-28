@@ -129,6 +129,36 @@
         {% endif %}
     </section>
 
+    {% if not word_import %}
+    <section class="mb-5" aria-label="Instructors to import">
+        <h2 class="h4">Instructors <span class="badge text-bg-light">{{ instructors|length }} total</span></h2>
+        {% if instructors %}
+        <p class="text-muted">Review the instructor roster extracted from tableInst. A name is required; other fields are optional.</p>
+        {% for instructor in instructors %}
+        {% set instructor_index = loop.index0 %}
+        <fieldset class="border rounded p-3 mb-3">
+            <legend class="float-none w-auto px-2 h6">Instructor {{ loop.index }}</legend>
+            <div class="row g-3">
+            {% for field in instructor_fields %}
+            <div class="col-md-6 col-lg-4">
+                <label class="form-label" for="instructor_{{ instructor_index }}_{{ field }}">{{ field|capitalize }}</label>
+                <input class="form-control" id="instructor_{{ instructor_index }}_{{ field }}" name="instructors[{{ instructor_index }}][{{ field }}]" type="text" value="{{ instructor.get(field, '') }}">
+            </div>
+            {% endfor %}
+            </div>
+        </fieldset>
+        {% endfor %}
+        {% if instructor_existing_event %}
+        <p>Event {{ instructor_existing_event.eid }} already exists. You can add this instructor roster to it.</p>
+        <button class="btn btn-primary" type="submit" name="upload_instructors_only" value="1">Import instructors only</button>
+        <p class="small text-muted mt-2">Adds instructors to this event and keeps its existing details and participant roster.</p>
+        {% endif %}
+        {% else %}
+        <p class="text-muted">No instructors found. Workbooks without tableInst can still be imported.</p>
+        {% endif %}
+    </section>
+    {% endif %}
+
     <section>
         <div class="d-flex justify-content-between align-items-center mb-3">
             <h2 class="h4 mb-0">Participants</h2>
@@ -348,8 +378,16 @@
         if (!uploadField) {
             return;
         }
-        form.addEventListener('submit', function () {
-            const shouldUpload = window.confirm('Upload this event and its participants to the database now?');
+        form.addEventListener('submit', function (event) {
+            if (event.submitter && event.submitter.name === 'upload_instructors_only') {
+                uploadField.value = '0';
+                return;
+            }
+            {% if instructor_existing_event and instructors %}
+            uploadField.value = '0';
+            return;
+            {% endif %}
+            const shouldUpload = window.confirm('Upload this event, its participants and instructors to the database now?');
             uploadField.value = shouldUpload ? '1' : '0';
         });
     });

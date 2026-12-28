@@ -51,6 +51,7 @@ from config.settings import DEBUG_PRINT, REQUIRE_PARTICIPANTS_LIST
 from domain.models.event import Event, EventType
 from domain.models.event_participant import DocType, EventParticipant
 from domain.models.participant import Grade, Participant
+from domain.models.instructor import Instructor
 from repositories.participant_repository import ParticipantRepository
 from services.xlsx_tables_inspector import list_tables, TableRef
 from utils.country_resolver import COUNTRY_TABLE_MAP, resolve_country_flexible, get_country_cid_by_name, \
@@ -499,9 +500,10 @@ def parse_for_commit(path: str, *, preview_only: bool = True) -> dict:
     # 3. Collect Attendees from Country Tables
     # --------------------------------------------------------------------------
     attendees: List[dict] = []
+    instructors: dict[str, dict] = {}
     initial_attendees: List[dict] = []
 
-    for key, country_label in COUNTRY_TABLE_MAP.items():
+    for key, country_label in [*COUNTRY_TABLE_MAP.items(), ("tableInst", "")]:
         table = _find_table_exact(idx, key)
         if not table:
             continue
@@ -534,6 +536,8 @@ def parse_for_commit(path: str, *, preview_only: bool = True) -> dict:
             grade_col = None
 
         if not nm_col:
+            if key == "tableInst":
+                raise ValueError("Instructor table 'tableInst' is missing the 'Name and Last Name' column.")
             continue
 
         prefer_online_transport = trans_col is None
@@ -582,6 +586,37 @@ def parse_for_commit(path: str, *, preview_only: bool = True) -> dict:
                     p_comp = cand_comp
                 if p_list and p_comp:
                     break
+
+            if key == "tableInst":
+                # Instructors need only a name. Enrich from the same lookup
+                # tables as participants without inventing travel/profile data.
+                ordered = raw_name
+                if "," in ordered:
+                    last, first = [part.strip() for part in ordered.split(",", 1)]
+                    ordered = f"{first} {last}"
+                columns = {str(col).strip().casefold(): col for col in df.columns}
+
+                def instructor_cell(*labels):
+                    for label in labels:
+                        value = _normalized_cell(columns.get(label.casefold()))
+                        if value:
+                            return value
+                    return ""
+
+                country_raw = instructor_cell("Country", "Representing country") or p_list.get("country") or p_comp.get("country") or ""
+                country_res = resolve_country_flexible(country_raw) if country_raw else None
+                instructor = Instructor(
+                    name=ordered,
+                    country=(country_res.get("country") if country_res else None) or country_raw,
+                    position=instructor_cell("Position") or p_comp.get("position") or p_list.get("position_online") or "",
+                    organization=instructor_cell("Organization") or p_list.get("organization") or "",
+                    email=instructor_cell("Email", "Email address") or p_comp.get("email") or p_list.get("email_list") or "",
+                    phone=normalize_phone(instructor_cell("Phone", "Phone number") or p_comp.get("phone") or p_list.get("phone_list")) or "",
+                ).identified()
+                values = instructor.model_dump(exclude={"iid"})
+                previous = instructors.setdefault(instructor.iid, values)
+                previous.update({field: value for field, value in values.items() if value and not previous.get(field)})
+                continue
 
             # --- Base attendee record ---
             ordered = _normalize(raw_name)
@@ -738,6 +773,7 @@ def parse_for_commit(path: str, *, preview_only: bool = True) -> dict:
                 "cost": cost,
             },
             "participants": attendees,
+            "instructors": list(instructors.values()),
             "participant_events": [],
         },
     }

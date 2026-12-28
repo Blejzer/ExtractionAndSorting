@@ -1,0 +1,13 @@
+<div class="table-responsive">
+  <table class="table table-striped align-middle">
+    <thead><tr><th scope="col">Name</th><th scope="col">Country</th><th scope="col">Position</th><th scope="col">Organization</th></tr></thead>
+    <tbody>
+    {% for instructor in instructors %}
+      <tr>
+        <td><a href="{{ request.script_root }}/instructors/{{ instructor.iid|urlencode }}">{{ instructor.name }}</a></td>
+        <td>{{ instructor.country or '—' }}</td><td>{{ instructor.position or '—' }}</td><td>{{ instructor.organization or '—' }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>

@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}{{ instructor.name }}{% endblock %}
+{% block content %}
+<a class="btn btn-outline-secondary mb-3" href="{{ url_for('instructors.show_instructors') }}">← Back to Instructors</a>
+<h1>{{ instructor.name }}</h1>
+<dl class="row">
+  {% for field in ['country', 'position', 'organization', 'email', 'phone'] %}
+  <dt class="col-sm-3">{{ field|capitalize }}</dt><dd class="col-sm-9">{{ instructor[field] or '—' }}</dd>
+  {% endfor %}
+</dl>
+<h2 class="h4">Events taught</h2>
+{% if events %}
+<div class="table-responsive"><table class="table table-striped">
+  <thead><tr><th scope="col">Event</th><th scope="col">Title</th><th scope="col">Start date</th><th scope="col">Place</th></tr></thead>
+  <tbody>{% for event in events %}<tr>
+    <td><a href="{{ url_for('events.event_detail', eid=event.eid) }}">{{ event.eid }}</a></td>
+    <td>{{ event.title }}</td><td>{{ event.start_date.strftime('%Y-%m-%d') if event.start_date else '—' }}</td><td>{{ event.place or '—' }}</td>
+  </tr>{% endfor %}</tbody>
+</table></div>
+{% else %}<p class="text-muted">No events recorded for this instructor.</p>{% endif %}
+{% endblock %}
