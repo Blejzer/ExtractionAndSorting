@@ -135,7 +135,7 @@ def test_parser_extracts_and_enriches_instructors_without_changing_attendance(tm
     assert jane["organization"] == "Fictional academy"
     assert "Croatia" in jane["country"]
     assert alex["name"] == "Alex OTHER" and alex["country"] == ""
-    assert "grade" not in jane and "transportation" not in jane
+    assert "grade" not in jane and "transportation" in jane
 
 
 def test_malformed_instructor_table_is_reported(tmp_path):
@@ -194,6 +194,16 @@ class EventStore(FakeEventRepo):
         return event
 
 
+class InstructorEventStore:
+    def __init__(self):
+        self.records = {}
+
+    def upsert(self, snapshot, *, session=None):
+        assert session is not None
+        key = (snapshot.instructor_id, snapshot.event_id)
+        self.records[key] = {**self.records.get(key, {}), **snapshot.to_mongo()}
+
+
 @pytest.fixture
 def storage(monkeypatch):
     import services.upload_service as uploads
@@ -206,7 +216,7 @@ def storage(monkeypatch):
             return nullcontext()
     monkeypatch.setattr(uploads.mongodb, "start_session", Session, raising=False)
     monkeypatch.setattr(uploads, "refresh_participant_cache", lambda: None)
-    return dict(event_repo=EventStore(), instructor_repo=InstructorStore(),
+    return dict(event_repo=EventStore(), instructor_repo=InstructorStore(), instructor_event_repo=InstructorEventStore(),
                 participant_repo=FakeParticipantRepo(), participant_event_repo=FakeParticipantEventRepo())
 
 

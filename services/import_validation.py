@@ -6,6 +6,8 @@ from pydantic import ValidationError
 from domain.models.event import EventType
 from domain.models.event_participant import EventParticipant
 from domain.models.participant import Participant
+from domain.models.instructor import Instructor
+from domain.models.instructor_event import InstructorEvent, INSTRUCTOR_EVENT_FIELDS
 from utils.costs import parse_cost
 from utils.dates import coerce_datetime
 from utils.document_dates import document_date_errors
@@ -13,6 +15,18 @@ from utils.transportation import transportation_errors
 
 SNAPSHOT_FIELDS = set(EventParticipant.model_fields) - {"event_id", "participant_id"}
 EDITABLE_FIELDS = (set(Participant.model_fields) - {"pid", "audit", "created_at", "updated_at"}) | SNAPSHOT_FIELDS
+
+
+def instructor_errors(record) -> dict[str, str]:
+    snapshot = {key: record[key] for key in INSTRUCTOR_EVENT_FIELDS if key in record}
+    targeted = document_date_errors(snapshot)
+    if snapshot.get("transportation"):
+        targeted.update(transportation_errors(snapshot))
+    return {
+        **model_errors(Instructor, record),
+        **model_errors(InstructorEvent, {**snapshot, "instructor_id": "TEMP", "event_id": "TEMP"}),
+        **targeted,
+    }
 
 
 def model_errors(model, payload, *, context=None) -> dict[str, str]:

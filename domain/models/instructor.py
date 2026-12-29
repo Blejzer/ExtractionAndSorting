@@ -1,13 +1,18 @@
 """Instructor profiles are independent of participant attendance."""
 
 from uuid import NAMESPACE_URL, uuid5
+from datetime import datetime
 
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, EmailStr, Field, TypeAdapter, field_validator
 
 from utils.names import normalize_name, participant_name_key
+from utils.dates import normalize_dob
+from utils.normalize_phones import normalize_phone
 
 
-INSTRUCTOR_FIELDS = ("name", "country", "position", "organization", "email", "phone")
+INSTRUCTOR_TEXT_FIELDS = ("name", "country", "position", "organization", "email", "phone",
+                          "gender", "pob", "birth_country", "diet_restrictions", "unit", "rank", "bio_short")
+INSTRUCTOR_FIELDS = INSTRUCTOR_TEXT_FIELDS + ("dob", "citizenships", "intl_authority")
 
 
 class Instructor(BaseModel):
@@ -18,12 +23,56 @@ class Instructor(BaseModel):
     organization: str = ""
     email: str = ""
     phone: str = ""
+    gender: str = ""
+    dob: datetime | None = None
+    pob: str = ""
+    birth_country: str = ""
+    citizenships: list[str] = Field(default_factory=list)
+    diet_restrictions: str = ""
+    unit: str = ""
+    rank: str = ""
+    intl_authority: bool | None = None
+    bio_short: str = ""
     country_needs_review: bool = False
 
-    @field_validator(*INSTRUCTOR_FIELDS, mode="before")
+    @field_validator(*INSTRUCTOR_TEXT_FIELDS, mode="before")
     @classmethod
     def clean_text(cls, value):
         return " ".join(str(value or "").split())
+
+    @field_validator("dob", mode="before")
+    @classmethod
+    def clean_dob(cls, value):
+        result = normalize_dob(value, strict=True)
+        if result and result.date() > datetime.now().date():
+            raise ValueError("Date of birth must not be in the future.")
+        return result
+
+    @field_validator("citizenships", mode="before")
+    @classmethod
+    def clean_citizenships(cls, value):
+        if isinstance(value, str):
+            value = value.replace(";", ",").split(",")
+        return list(dict.fromkeys(str(item).strip() for item in (value or []) if str(item).strip()))
+
+    @field_validator("email")
+    @classmethod
+    def clean_email(cls, value):
+        return str(TypeAdapter(EmailStr).validate_python(value)).lower() if value else ""
+
+    @field_validator("phone")
+    @classmethod
+    def clean_phone(cls, value):
+        if value and not normalize_phone(value):
+            raise ValueError("Invalid phone number format.")
+        return normalize_phone(value) or ""
+
+    @field_validator("gender")
+    @classmethod
+    def clean_gender(cls, value):
+        if value and value not in {"Male", "Female"}:
+            raise ValueError("Choose Male or Female.")
+        return value
 
     @field_validator("name")
     @classmethod

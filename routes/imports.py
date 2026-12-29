@@ -16,13 +16,15 @@ from services.import_service_v2 import (
 )
 from services.upload_service import UploadError, upload_preview_file, upload_preview_data
 from domain.models.instructor import INSTRUCTOR_FIELDS
+from domain.models.instructor_event import INSTRUCTOR_EVENT_FIELDS
+from services.imports.instructors import INSTRUCTOR_GROUPS, INSTRUCTOR_LABELS
 from repositories.event_repository import EventRepository
 from repositories.participant_repository import ParticipantRepository
 from services.imports.participant_review import annotate_participant_reviews, PROFILE_FIELDS, ReviewMatchError
 from utils.document_dates import document_date_errors
 from utils.transportation import transportation_errors
 from domain.models.event_participant import Transport
-from services.import_validation import event_errors, participant_errors, snapshot_errors, EDITABLE_FIELDS, SNAPSHOT_FIELDS
+from services.import_validation import event_errors, participant_errors, snapshot_errors, instructor_errors, EDITABLE_FIELDS, SNAPSHOT_FIELDS
 
 imports_bp = Blueprint("imports", __name__, url_prefix="/imports")
 ALLOWED_EXTENSIONS = {".xlsx", ".xls"}
@@ -258,6 +260,8 @@ def preview(preview_name: str):
     participants = data.get("participants", [])
     participant_events = data.get("participant_events", [])
     instructors = data.get("instructors", [])
+    for instructor in instructors:
+        instructor["_field_errors"] = instructor_errors(instructor)
     existing_event = EventRepository().find_by_eid(event.get("eid", ""))
     try:
         # Existing events accept instructors only. Unrelated participant
@@ -323,9 +327,13 @@ def preview(preview_name: str):
         data["instructors"] = []
         for idx, instructor in enumerate(instructors):
             updated_instructor = {
-                field: form.get(f"instructors[{idx}][{field}]", instructor.get(field, "")).strip()
-                for field in INSTRUCTOR_FIELDS
+                field: _coerce_value(form[f"instructors[{idx}][{field}]"], instructor.get(field))
+                if f"instructors[{idx}][{field}]" in form else instructor.get(field)
+                for field in (*INSTRUCTOR_FIELDS, *INSTRUCTOR_EVENT_FIELDS)
             }
+            citizenships_field = f"instructors[{idx}][citizenships]"
+            if citizenships_field in form:
+                updated_instructor["citizenships"] = [value.strip() for value in form[citizenships_field].split(";") if value.strip()]
             updated_instructor["country_needs_review"] = (
                 bool(instructor.get("country_needs_review"))
                 and form.get(f"instructors[{idx}][country_reviewed]") != "1"
@@ -372,6 +380,8 @@ def preview(preview_name: str):
         participant_events=participant_events,
         instructors=instructors,
         instructor_fields=INSTRUCTOR_FIELDS,
+        instructor_groups=INSTRUCTOR_GROUPS,
+        instructor_labels=INSTRUCTOR_LABELS,
         instructor_existing_event=existing_event,
         preview_name=preview_name,
         profile_fields=PROFILE_FIELDS,

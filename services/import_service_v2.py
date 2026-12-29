@@ -52,7 +52,7 @@ from domain.models.event import Event, EventType
 from domain.models.event_participant import DocType, EventParticipant
 from domain.models.participant import Grade, Participant
 from domain.models.instructor import Instructor
-from services.imports.instructors import country_from_citizenships
+from services.imports.instructors import country_from_citizenships, instructor_registration
 from repositories.participant_repository import ParticipantRepository
 from services.xlsx_tables_inspector import list_tables, TableRef
 from utils.country_resolver import COUNTRY_TABLE_MAP, resolve_country_flexible, get_country_cid_by_name, \
@@ -619,7 +619,8 @@ def parse_for_commit(path: str, *, preview_only: bool = True) -> dict:
                     email=instructor_cell("Email", "Email address") or p_comp.get("email") or p_list.get("email_list") or "",
                     phone=normalize_phone(instructor_cell("Phone", "Phone number") or p_comp.get("phone") or p_list.get("phone_list")) or "",
                 ).identified()
-                values = instructor.model_dump(exclude={"iid"})
+                values = instructor.model_dump(mode="json", exclude={"iid"})
+                values.update(instructor_registration(p_list, transportation, traveling_from))
                 previous = instructors.setdefault(instructor.iid, values)
                 previous.update({field: value for field, value in values.items() if value and not previous.get(field)})
                 if not country_needs_review:

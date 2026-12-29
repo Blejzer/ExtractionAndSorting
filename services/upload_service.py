@@ -12,6 +12,8 @@ from domain.models.event import Event, EventType
 from domain.models.event_participant import EventParticipant
 from domain.models.participant import Participant
 from domain.models.instructor import Instructor
+from domain.models.instructor_event import InstructorEvent, INSTRUCTOR_EVENT_FIELDS
+from repositories.instructor_event_repository import InstructorEventRepository
 from repositories.instructor_repository import InstructorRepository
 from repositories.event_repository import EventRepository
 from repositories.participant_event_repository import ParticipantEventRepository
@@ -35,6 +37,7 @@ def upload_preview_file(
     participant_repo: Optional[ParticipantRepository] = None,
     participant_event_repo: Optional[ParticipantEventRepository] = None,
     instructor_repo: Optional[InstructorRepository] = None,
+    instructor_event_repo: Optional[InstructorEventRepository] = None,
 ) -> Dict[str, Any]:
     """Load a preview JSON file and persist its contents."""
 
@@ -47,6 +50,7 @@ def upload_preview_file(
         participant_repo=participant_repo,
         participant_event_repo=participant_event_repo,
         instructor_repo=instructor_repo,
+        instructor_event_repo=instructor_event_repo,
     )
 
 
@@ -60,6 +64,7 @@ def upload_preview_data(
     partial_snapshots: bool = False,
     instructor_repo: Optional[InstructorRepository] = None,
     instructors_only: bool = False,
+    instructor_event_repo: Optional[InstructorEventRepository] = None,
 ) -> Dict[str, Any]:
     """Persist the event, participants, and event snapshots contained in ``bundle``."""
 
@@ -77,6 +82,7 @@ def upload_preview_data(
         raise UploadError("No instructors found in this preview.")
     if prepared_instructors:
         instructor_repo = instructor_repo or InstructorRepository()
+        instructor_event_repo = instructor_event_repo or InstructorEventRepository()
 
     event_repo = event_repo or EventRepository()
     participant_repo = participant_repo or ParticipantRepository()
@@ -103,6 +109,19 @@ def upload_preview_data(
 
     if not existing_event_id and event_repo.find_by_eid(event.eid):
         raise UploadError(f"Event '{event.eid}' has already been uploaded")
+
+    prepared_instructor_events = []
+    for source, instructor in zip(bundle.get("instructors") or [], prepared_instructors):
+        source = _ensure_mapping(source)
+        if source.get("event_id") not in (None, "", event.eid):
+            raise UploadError("Instructor snapshot must reference the event in this preview.")
+        try:
+            prepared_instructor_events.append(InstructorEvent.model_validate({
+                **{key: source[key] for key in INSTRUCTOR_EVENT_FIELDS if key in source},
+                "event_id": event.eid, "instructor_id": instructor.iid,
+            }))
+        except (ValueError, TypeError) as exc:
+            raise UploadError(f"Instructor {instructor.name}: {exc}") from exc
 
     participants_source = [] if instructors_only else (bundle.get("participants") or [])
     participant_events_source = [] if instructors_only else (bundle.get("participant_events") or [])
@@ -175,13 +194,17 @@ def upload_preview_data(
     saved_indexes: dict[str, int] = {}
     snapshot_indexes: dict[str, int] = {}
     saved_instructors: dict[str, Instructor] = {}
+    saved_instructor_events: dict[str, InstructorEvent] = {}
 
     try:
         with mongodb.start_session() as session:
             with session.start_transaction():
-                for instructor in prepared_instructors:
+                for instructor, snapshot in zip(prepared_instructors, prepared_instructor_events):
                     saved = instructor_repo.save(instructor, session=session)
                     saved_instructors[saved.iid] = saved
+                    snapshot = snapshot.model_copy(update={"instructor_id": saved.iid})
+                    instructor_event_repo.upsert(snapshot, session=session)
+                    saved_instructor_events[saved.iid] = snapshot
                 for entry in prepared_participants:
                     participant_model: Participant = entry["model"]
                     existing: Participant | None = entry["existing"]
@@ -276,6 +299,7 @@ def upload_preview_data(
             "participants": saved_participants,
             "participant_events": event_participants,
             "instructors": list(saved_instructors.values()),
+            "instructor_events": list(saved_instructor_events.values()),
         }
     except Exception as exc:  # pragma: no cover - defensive rollback
         if isinstance(exc, UploadError):

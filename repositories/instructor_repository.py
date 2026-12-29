@@ -27,7 +27,7 @@ class InstructorRepository:
         if existing:
             stored = Instructor.model_validate(existing)
             updates = {key: value for key, value in instructor.model_dump().items()
-                       if value or key == "country_needs_review"}
+                       if value or key == "country_needs_review" or (key == "intl_authority" and value is not None)}
             if stored.country and (
                 not instructor.country or (instructor.country_needs_review and not stored.country_needs_review)
             ):
@@ -37,7 +37,7 @@ class InstructorRepository:
         now = datetime.now(timezone.utc)
         # MongoDB's built-in _id index provides uniqueness for repeat imports.
         values = {key: value for key, value in instructor.model_dump().items()
-                  if value or key == "country_needs_review"}
+                  if value or key == "country_needs_review" or (key == "intl_authority" and value is not None)}
         self.collection.update_one(
             {"_id": instructor.iid},
             {"$set": {**values, "updated_at": now}, "$setOnInsert": {"created_at": now}},

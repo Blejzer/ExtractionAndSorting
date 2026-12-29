@@ -138,12 +138,18 @@
         {% set instructor_index = loop.index0 %}
         <fieldset class="border rounded p-3 mb-3">
             <legend class="float-none w-auto px-2 h6">Instructor {{ loop.index }}</legend>
+            {% set instructor_errors = instructor.get('_field_errors', {}) %}
+            {% if instructor_errors %}<div class="alert alert-danger">Correct the highlighted instructor fields before importing.</div>{% endif %}
+            {% for group_label, fields in instructor_groups %}
+            <h3 class="h6 mt-3">{{ group_label }}</h3>
             <div class="row g-3">
-            {% for field in instructor_fields %}
+            {% for field in fields %}
             <div class="col-md-6 col-lg-4">
                 {% set country_review = field == 'country' and instructor.get('country_needs_review') %}
-                <label class="form-label" for="instructor_{{ instructor_index }}_{{ field }}">{{ 'Representing country' if field == 'country' else field|capitalize }}</label>
-                <input class="form-control{% if country_review %} border-danger text-danger{% endif %}" id="instructor_{{ instructor_index }}_{{ field }}" name="instructors[{{ instructor_index }}][{{ field }}]" type="text" value="{{ instructor.get(field, '') }}"{% if country_review %} aria-describedby="instructor_{{ instructor_index }}_country_review_note"{% endif %}>
+                {% set value = instructor.get(field) %}
+                <label class="form-label" for="instructor_{{ instructor_index }}_{{ field }}">{{ instructor_labels.get(field, field.replace('_', ' ')|capitalize) }}</label>
+                <input class="form-control{% if country_review %} border-danger text-danger{% endif %}{% if field in instructor_errors %} is-invalid{% endif %}" id="instructor_{{ instructor_index }}_{{ field }}" name="instructors[{{ instructor_index }}][{{ field }}]" type="text" value="{{ value|join('; ') if field == 'citizenships' and value else value if value is not none else '' }}"{% if field == 'transportation' %} list="transportChoices"{% endif %}{% if country_review %} aria-describedby="instructor_{{ instructor_index }}_country_review_note"{% endif %}>
+                {% if field in instructor_errors %}<div class="invalid-feedback d-block">{{ instructor_errors[field] }}</div>{% endif %}
                 {% if country_review %}
                 <p class="small text-danger mb-1" id="instructor_{{ instructor_index }}_country_review_note">Taken from citizenship. Review the representing country.</p>
                 <div class="form-check">
@@ -154,6 +160,8 @@
             </div>
             {% endfor %}
             </div>
+            {% endfor %}
+            {% if 'record' in instructor_errors %}<p class="text-danger">{{ instructor_errors['record'] }}</p>{% endif %}
         </fieldset>
         {% endfor %}
         {% if instructor_existing_event %}

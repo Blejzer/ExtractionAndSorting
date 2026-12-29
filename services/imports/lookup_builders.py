@@ -150,7 +150,7 @@ def build_lookup_main_online(df_online: pd.DataFrame, *, translate_fields: bool 
         birth_country_raw = re.sub(
             r",\s*world$",
             "",
-            normalize_text(str(row.get(col("Country of Birth"), ""))),
+            _cell_text(row.get(col("Country of Birth"))),
             flags=re.IGNORECASE,
         )
 
@@ -165,9 +165,9 @@ def build_lookup_main_online(df_online: pd.DataFrame, *, translate_fields: bool 
         transport_other_col = col("Transportation (Other)")
         iban_type_col = col("IBAN Type")
 
-        transportation_value = str(row.get(transportation_col, "")) if transportation_col else ""
-        transport_other_value = str(row.get(transport_other_col, "")) if transport_other_col else ""
-        iban_type_value = str(row.get(iban_type_col, "")) if iban_type_col else ""
+        transportation_value = _cell_text(row.get(transportation_col)) if transportation_col else ""
+        transport_other_value = _cell_text(row.get(transport_other_col)) if transport_other_col else ""
+        iban_type_value = _cell_text(row.get(iban_type_col)) if iban_type_col else ""
 
         # --- Compose normalized entry ---
         phone_col = col("Phone number")
@@ -180,7 +180,7 @@ def build_lookup_main_online(df_online: pd.DataFrame, *, translate_fields: bool 
             "position_online": _cell_text(row.get(col("Position"))),
             "gender": gender,
             "dob": row.get(col("Date of Birth (DOB)")),
-            "pob": normalize_text(str(row.get(col("Place Of Birth (POB)"), ""))),
+            "pob": _cell_text(row.get(col("Place Of Birth (POB)"))),
             "birth_country": birth_country_raw,
             "citizenships": [
                 normalize_text(x)
@@ -190,24 +190,25 @@ def build_lookup_main_online(df_online: pd.DataFrame, *, translate_fields: bool 
             "email_list": _cell_text(row.get(col("Email address"))),
             "phone_list": phone_list_value,
             "travel_doc_type": travel_doc_type_raw,
-            "travel_doc_number": normalize_text(str(row.get(col("Traveling document number"), ""))),
+            "travel_doc_number": _cell_text(row.get(col("Traveling document number"))),
             "travel_doc_issue": row.get(col("Traveling document issuance date")),
             "travel_doc_expiry": row.get(col("Traveling document expiration date")),
-            "travel_doc_issued_by": normalize_text(str(row.get(col("Traveling document issued by"), ""))),
+            "travel_doc_issued_by": _cell_text(row.get(col("Traveling document issued by"))),
+            "requires_visa_hr": _cell_text(row.get(col("Do you require Visa to travel to Croatia"))),
             "transportation_declared": transportation_value.strip(),
             "transport_other": transport_other_value.strip(),
-            "traveling_from_declared": normalize_text(str(row.get(col("Traveling from"), ""))),
-            "returning_to": normalize_text(str(row.get(col("Returning to"), ""))),
-            "diet_restrictions": normalize_text(str(row.get(col("Diet restrictions"), ""))),
+            "traveling_from_declared": _cell_text(row.get(col("Traveling from"))),
+            "returning_to": _cell_text(row.get(col("Returning to"))),
+            "diet_restrictions": _cell_text(row.get(col("Diet restrictions"))),
             "organization": _cell_text(row.get(col("Organization"))),
-            "unit": normalize_text(str(row.get(col("Unit"), ""))),
-            "rank": normalize_text(str(row.get(col("Rank"), ""))),
-            "intl_authority": normalize_text(str(row.get(col("Authority"), ""))),
-            "bio_short": normalize_text(str(row.get(col("Short professional biography"), ""))),
-            "bank_name": normalize_text(str(row.get(col("Bank name"), ""))),
-            "iban": normalize_text(str(row.get(col("IBAN"), ""))),
+            "unit": _cell_text(row.get(col("Unit"))),
+            "rank": _cell_text(row.get(col("Rank"))),
+            "intl_authority": _cell_text(row.get(col("Authority"))),
+            "bio_short": _cell_text(row.get(col("Short professional biography"))),
+            "bank_name": _cell_text(row.get(col("Bank name"))),
+            "iban": _cell_text(row.get(col("IBAN"))),
             "iban_type": iban_type_value.strip(),
-            "swift": normalize_text(str(row.get(col("SWIFT"), ""))),
+            "swift": _cell_text(row.get(col("SWIFT"))),
         }
 
         for nk in keys:

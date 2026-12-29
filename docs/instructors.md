@@ -9,6 +9,10 @@ uses the same `Name and Last Name` header as country tables. Empty and TOTAL row
 are ignored. Names are enriched from `ParticipantsLista` and `ParticipantsList`
 using the existing participant name matching. Position, organization, email,
 phone and country can also come directly from columns in `tableInst`.
+The registration import also retains gender, date/place/country of birth,
+citizenships, diet, unit, rank, international authority and biography in the
+instructor profile. Supplied values use the same date, email, phone and gender
+conventions as participants; legacy profiles can omit those fields.
 Instructors are kept separate from participants, facilitators and technicians.
 An instructor can still be a participant when also listed in a country table.
 
@@ -25,6 +29,21 @@ preview. This adds to the instructor roster, preserving event details and
 participant attendance. Repeating that action does not duplicate the links.
 
 Profiles live in `instructors`; events store their IDs in `instructors`.
+Per-event registration details live in `instructor_events`, linked by
+`instructor_id` and `event_id`. These contain transportation, other transport
+details, traveling from, returning to, visa requirement, the document used
+(type, number, issue/expiry dates and issuer), and bank name, IBAN/type and SWIFT.
+Each instructor/event pair has one record. New fields update only that event;
+blank or omitted fields keep previously saved details. No placeholder travel
+values are invented. Instructor and participant snapshots share field types
+and validation rules. Profiles, snapshots and event rosters save in the same
+MongoDB transaction, after validating every instructor before any write.
+
+Review these fields in the import preview. **Event details** on a roster or
+instructor's event history opens the saved registration snapshot. Event views
+and teaching history also use `instructor_events`, with the existing event ID
+array retained for backward compatibility.
+
 IDs are deterministic UUIDs from the case/whitespace normalized name and country.
 Accents remain significant. Matching name and country reuse a profile across
 events. Blank fields do not erase previously stored contact information.
@@ -65,3 +84,23 @@ being committed. Regression tests reproduce their relevant layouts using
 fictional data, including the suffix in an instructor surname, blank rows and
 separate facilitator and technician tables. Real-file verification disables
 database writes and external translation.
+
+## Existing records
+
+Re-upload the original Master Tracker and choose **Import instructors only** to
+populate registration snapshots for existing instructor/event links. Existing
+instructor IDs, participant attendance and other events' snapshots are retained.
+
+For attendance links without the original workbook, an optional migration has
+a dry run by default:
+
+```sh
+PYTHONPATH=. python migrations/003_instructor_event_links.py
+PYTHONPATH=. python migrations/003_instructor_event_links.py --apply
+```
+
+It creates only missing links from existing event rosters and sets the unique
+instructor/event index. It does not manufacture historical travel/banking
+details, overwrite existing snapshots, or delete data. Registration details
+still require reimporting a source workbook. Normal imports use a deterministic
+snapshot `_id` to enforce pair uniqueness even before optional index setup.

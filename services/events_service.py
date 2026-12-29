@@ -10,6 +10,7 @@ from domain.models.event import Event
 from repositories.country_repository import CountryRepository
 from repositories.event_repository import EventRepository
 from repositories.instructor_repository import InstructorRepository
+from repositories.instructor_event_repository import InstructorEventRepository
 from domain.models.instructor import Instructor
 try:  # pragma: no cover - optional dependency during tests
     from repositories.participant_event_repository import ParticipantEventRepository
@@ -262,5 +263,6 @@ def event_detail_for_display(
         _participants_for_event(eid), sort, direction
     )
 
+    instructor_ids = list(dict.fromkeys(event.instructors + InstructorEventRepository().find_instructors(eid)))
     return EventDetail(event=_event_to_summary(event), participants=participants,
-                       instructors=InstructorRepository().find_by_ids(event.instructors))
+                       instructors=InstructorRepository().find_by_ids(instructor_ids))

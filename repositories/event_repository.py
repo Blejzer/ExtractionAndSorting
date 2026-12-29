@@ -47,6 +47,9 @@ class EventRepository:
     def find_by_instructor(self, iid: str) -> List[Event]:
         return [Event.from_mongo(doc) for doc in self.collection.find({"instructors": iid}).sort("eid", -1)]
 
+    def find_by_eids(self, eids: List[str]) -> List[Event]:
+        return [Event.from_mongo(doc) for doc in self.collection.find({"eid": {"$in": eids}}).sort("eid", -1)] if eids else []
+
     def add_instructors(self, eid: str, instructor_ids: List[str], *, session=None) -> Optional[Event]:
         doc = self.collection.find_one_and_update(
             {"eid": eid}, {"$addToSet": {"instructors": {"$each": list(dict.fromkeys(instructor_ids))}}},
