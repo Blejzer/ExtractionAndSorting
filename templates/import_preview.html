@@ -4,10 +4,26 @@
 <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4">
     <div>
         <h1 class="h3 mb-1">Import preview</h1>
-        <p class="text-muted mb-0">Review and adjust all parsed fields before committing the upload.</p>
+        <p class="text-muted mb-0">{{ 'Review instructors for this existing event.' if existing_event_mode else 'Review and adjust all parsed fields before committing the upload.' }}</p>
     </div>
     <a class="btn btn-outline-secondary mt-3 mt-md-0" href="{{ back_url if word_import else url_for('imports.upload_form') }}">Back</a>
 </div>
+
+{% if existing_event_mode %}
+<div class="alert alert-info" role="status" id="existingEventStatus">
+    <strong>Event {{ instructor_existing_event.eid }} already exists.</strong>
+    {% if attendance_review.total == 1 and attendance_review.loaded == 1 %}
+    <p class="mb-1">The participant from this file is already loaded.</p>
+    {% elif attendance_review.total and attendance_review.loaded == attendance_review.total %}
+    <p class="mb-1">All {{ attendance_review.total }} participants from this file are already loaded.</p>
+    {% elif attendance_review.total %}
+    <p class="mb-1">{{ attendance_review.loaded }} of {{ attendance_review.total }} participants from this file are already loaded. See their attendance status below.</p>
+    {% else %}
+    <p class="mb-1">No participants were found in this file.</p>
+    {% endif %}
+    {% if instructors %}<p class="mb-0">Review the instructors below, then choose <strong>Import instructors only</strong>.</p>{% else %}<p class="mb-0">No instructors were found to import.</p>{% endif %}
+</div>
+{% endif %}
 
 {% set participant_labels = {
 'pid': 'Participant ID',
@@ -69,7 +85,14 @@
             {% endif %}
         </div>
 
-        {% if event %}
+        {% if existing_event_mode %}
+        <dl class="row">
+            <dt class="col-sm-3">Event ID</dt><dd class="col-sm-9">{{ instructor_existing_event.eid }}</dd>
+            <dt class="col-sm-3">Title</dt><dd class="col-sm-9">{{ instructor_existing_event.title }}</dd>
+            <dt class="col-sm-3">Place</dt><dd class="col-sm-9">{{ instructor_existing_event.place or '—' }}</dd>
+        </dl>
+        <a href="{{ url_for('events.event_detail', eid=instructor_existing_event.eid) }}">View existing event</a>
+        {% elif event %}
         {% if event_errors %}
         <div class="alert alert-danger" role="alert">Correct the highlighted event fields before uploading.</div>
         {% endif %}
@@ -165,7 +188,6 @@
         </fieldset>
         {% endfor %}
         {% if instructor_existing_event %}
-        <p>Event {{ instructor_existing_event.eid }} already exists. You can add this instructor roster to it.</p>
         <button class="btn btn-primary" type="submit" name="upload_instructors_only" value="1">Import instructors only</button>
         <p class="small text-muted mt-2">Adds instructors to this event and keeps its existing details and participant roster.</p>
         {% endif %}
@@ -175,6 +197,9 @@
     </section>
     {% endif %}
 
+    {% if existing_event_mode %}
+    {% include '_existing_event_participants.html' %}
+    {% else %}
     <section>
         <div class="d-flex justify-content-between align-items-center mb-3">
             <h2 class="h4 mb-0">Participants</h2>
@@ -377,6 +402,7 @@
         <div class="alert alert-info" role="alert">No participants were found in the preview file.</div>
         {% endif %}
     </section>
+    {% endif %}
 
     <div class="mt-5 d-flex gap-3 justify-content-end">
         <button class="btn btn-success" type="submit">Save preview</button>
@@ -399,7 +425,7 @@
                 uploadField.value = '0';
                 return;
             }
-            {% if instructor_existing_event and instructors %}
+            {% if existing_event_mode %}
             uploadField.value = '0';
             return;
             {% endif %}

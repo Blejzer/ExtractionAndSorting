@@ -20,6 +20,8 @@ from domain.models.instructor_event import INSTRUCTOR_EVENT_FIELDS
 from services.imports.instructors import INSTRUCTOR_GROUPS, INSTRUCTOR_LABELS
 from repositories.event_repository import EventRepository
 from repositories.participant_repository import ParticipantRepository
+from repositories.participant_event_repository import ParticipantEventRepository
+from services.imports.attendance_review import review_existing_attendance
 from services.imports.participant_review import annotate_participant_reviews, PROFILE_FIELDS, ReviewMatchError
 from utils.document_dates import document_date_errors
 from utils.transportation import transportation_errors
@@ -263,15 +265,19 @@ def preview(preview_name: str):
     for instructor in instructors:
         instructor["_field_errors"] = instructor_errors(instructor)
     existing_event = EventRepository().find_by_eid(event.get("eid", ""))
+    existing_event_mode = existing_event is not None
+    attendance_review = None
     try:
-        # Existing events accept instructors only. Unrelated participant
-        # identity conflicts must not prevent reviewing their instructor roster.
-        if not (existing_event and instructors):
+        if existing_event_mode:
+            attendance_review = review_existing_attendance(
+                participants, existing_event, ParticipantRepository(), ParticipantEventRepository()
+            )
+        else:
             participants = annotate_participant_reviews(participants, ParticipantRepository())
     except ReviewMatchError as exc:
         flash(str(exc), "warning")
         return redirect(url_for("imports.upload_form"))
-    for participant in participants:
+    for participant in ([] if existing_event_mode else participants):
         participant["_date_errors"] = document_date_errors(participant)
         participant["_transport_errors"] = transportation_errors(participant)
         snapshots = [s for s in participant_events if s.get("participant_id") == participant.get("pid")]
@@ -283,45 +289,49 @@ def preview(preview_name: str):
 
     if request.method == "POST":
         form = request.form
-        updated_event = {}
-        for key, value in event.items():
-            field_name = f"event[{key}]"
-            if field_name in form:
-                updated_event[key] = _coerce_value(form[field_name], value)
-            else:
-                updated_event[key] = value
-
-        updated_participants = []
-        for idx, participant in enumerate(participants):
-            updated_participant = {}
-            for key, value in participant.items():
-                if key.startswith("_") or key == "pid":
-                    continue
-                field_name = f"participants[{idx}][{key}]"
+        # Instructor-only previews retain the original PID, event and snapshot
+        # payloads, including when an old browser posts participant form fields.
+        updated_event = event
+        updated_participants = participants
+        if not existing_event_mode:
+            updated_event = {}
+            for key, value in event.items():
+                field_name = f"event[{key}]"
                 if field_name in form:
-                    updated_participant[key] = _coerce_value(form[field_name], value)
+                    updated_event[key] = _coerce_value(form[field_name], value)
                 else:
-                    updated_participant[key] = value
-            for key in EDITABLE_FIELDS:
-                field_name = f"participants[{idx}][{key}]"
-                if key not in updated_participant and field_name in form and form[field_name].strip():
-                    updated_participant[key] = _coerce_value(form[field_name], None)
-            if participant.get("_review"):
-                review = dict(participant["_review"])
-                review["accepted_fields"] = [
-                    key for key in PROFILE_FIELDS
-                    if form.get(f"accept[{idx}][{key}]") == "1"
-                ]
-                updated_participant["_review"] = review
-                updated_participant["pid"] = review["pid"]
-            updated_participants.append(updated_participant)
-            # Custom XML previews can contain separate snapshot records. Keep
-            # all edited travel and banking fields in sync for upload.
-            for snapshot in participant_events:
-                if snapshot.get("participant_id") == participant.get("pid"):
-                    for field in SNAPSHOT_FIELDS:
-                        if f"participants[{idx}][{field}]" in form:
-                            snapshot[field] = updated_participant.get(field)
+                    updated_event[key] = value
+
+            updated_participants = []
+            for idx, participant in enumerate(participants):
+                updated_participant = {}
+                for key, value in participant.items():
+                    if key.startswith("_") or key == "pid":
+                        continue
+                    field_name = f"participants[{idx}][{key}]"
+                    if field_name in form:
+                        updated_participant[key] = _coerce_value(form[field_name], value)
+                    else:
+                        updated_participant[key] = value
+                for key in EDITABLE_FIELDS:
+                    field_name = f"participants[{idx}][{key}]"
+                    if key not in updated_participant and field_name in form and form[field_name].strip():
+                        updated_participant[key] = _coerce_value(form[field_name], None)
+                if participant.get("_review"):
+                    review = dict(participant["_review"])
+                    review["accepted_fields"] = [
+                        key for key in PROFILE_FIELDS
+                        if form.get(f"accept[{idx}][{key}]") == "1"
+                    ]
+                    updated_participant["_review"] = review
+                    updated_participant["pid"] = review["pid"]
+                updated_participants.append(updated_participant)
+                # Keep separate snapshots in sync for new-event imports.
+                for snapshot in participant_events:
+                    if snapshot.get("participant_id") == participant.get("pid"):
+                        for field in SNAPSHOT_FIELDS:
+                            if f"participants[{idx}][{field}]" in form:
+                                snapshot[field] = updated_participant.get(field)
 
         data["event"] = updated_event
         data["instructors"] = []
@@ -359,6 +369,8 @@ def preview(preview_name: str):
                         raise UploadError("The event must already exist to import instructors only.")
                     result = upload_preview_data(data, existing_event_id=existing_event.eid, instructors_only=True)
                 else:
+                    if existing_event_mode:
+                        raise UploadError("Event already exists. Use Import instructors only.")
                     result = upload_preview_file(path)
             except UploadError as exc:
                 flash(str(exc), "danger")
@@ -383,8 +395,10 @@ def preview(preview_name: str):
         instructor_groups=INSTRUCTOR_GROUPS,
         instructor_labels=INSTRUCTOR_LABELS,
         instructor_existing_event=existing_event,
+        existing_event_mode=existing_event_mode,
+        attendance_review=attendance_review,
         preview_name=preview_name,
         profile_fields=PROFILE_FIELDS,
         transport_choices=[transport.value for transport in Transport],
-        event_errors={} if existing_event and instructors else event_errors(event),
+        event_errors={} if existing_event_mode else event_errors(event),
     )

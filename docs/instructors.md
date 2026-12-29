@@ -27,6 +27,13 @@ are left blank for manual selection, and explicit country values take priority.
 For an event that already exists, choose **Import instructors only** in the
 preview. This adds to the instructor roster, preserving event details and
 participant attendance. Repeating that action does not duplicate the links.
+For an event that already exists, the preview explicitly shows that status and
+checks each file participant against stored profiles and event attendance.
+Matched attendees are labeled **Already loaded**, with their PIDs. Existing
+profiles absent from this event are distinguished from unmatched records.
+These participants are read-only: profile/travel validation for a new import
+does not run, and saving or importing instructors preserves the original event,
+participant PIDs, profiles and participant-event snapshots.
 
 Profiles live in `instructors`; events store their IDs in `instructors`.
 Per-event registration details live in `instructor_events`, linked by

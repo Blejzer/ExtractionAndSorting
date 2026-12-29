@@ -1,0 +1,25 @@
+<section aria-label="Existing participant attendance">
+    <h2 class="h4">Participants</h2>
+    <p class="text-muted">Participant profiles and attendance are kept as stored. This import applies to instructors only.</p>
+    {% if attendance_review.rows %}
+    <div class="table-responsive">
+        <table class="table table-striped align-middle">
+            <thead><tr><th scope="col">PID</th><th scope="col">Name</th><th scope="col">Attendance status</th></tr></thead>
+            <tbody>
+            {% for participant in attendance_review.rows %}
+            <tr>
+                <td>{{ participant.pid or '—' }}</td>
+                <td>{% if participant.profile_found %}<a href="{{ url_for('participants.participant_detail', pid=participant.pid) }}">{{ participant.name }}</a>{% else %}{{ participant.name }}{% endif %}</td>
+                <td>
+                    {% if participant.status == 'loaded' %}<span class="badge text-bg-success">Already loaded</span>
+                    {% elif participant.status == 'existing' %}<span class="badge text-bg-warning">Existing participant — not in this event</span>
+                    {% elif participant.status == 'conflict' %}<span class="badge text-bg-warning">Participant match needs review</span>
+                    {% else %}<span class="badge text-bg-secondary">Not matched to a stored participant</span>{% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+</section>
