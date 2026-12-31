@@ -23,6 +23,9 @@ the import can continue; it can be reviewed or translated on a later import.
 Instructor representing country, birth country and citizenships use the display
 labels from `countries`, including the region. Instructor-only aliases such as
 REPUBLIKA HRVATSKA and REPUBLIC OF CROATIA resolve to the Croatia record.
+Instructor country answers containing `HRV` or `CRO` (case-insensitive) also
+resolve to Croatia, covering typos such as `REPOBLIC OF CROATIA` and extra text
+such as `Country: HRV`. Exact reference-country matches take priority.
 The same normalization covers the United States, Montenegro, Bosnia and
 Herzegovina, Serbia, Albania, Kosovo and North Macedonia, including common
 English names, Latin-script local names and two/three-letter abbreviations

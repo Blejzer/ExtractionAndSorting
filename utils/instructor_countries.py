@@ -16,7 +16,7 @@ def _key(value):
 _ALIASES = {
     _key(alias): country
     for country, aliases in {
-        "Croatia": ("Republika Hrvatska", "Republic of Croatia", "Hrvatska", "Croatian", "HR", "HRV", "RH"),
+        "Croatia": ("Republika Hrvatska", "Republic of Croatia", "Repoblic of Croatia", "Hrvatska", "Croatian", "HR", "HRV", "RH"),
         "United States": ("USA", "US", "American", "United States of America"),
         "Montenegro": ("Montenegrin", "Crna Gora", "Republika Crna Gora", "ME", "MNE"),
         "Bosnia and Herzegovina": ("Bosnia", "Bosnian", "Bosnia Herzegovina", "Bosna i Hercegovina", "BiH", "BH", "BA"),
@@ -46,6 +46,11 @@ def _resolve(value, *, strict=False):
         bare = _key(country["country"].split(",", 1)[0])
         if target in {_key(country["cid"]), _key(country["country"]), bare, _key(_ALIASES.get(bare, bare))}:
             return {"cid": country["cid"], "country": country["country"]}
+    # Country answers can include misspelled formal names or extra text.
+    # Apply the requested HRV/CRO containment rule after exact reference
+    # matches, and only to country fields (not free-text issuing agencies).
+    if not strict and any(fragment in _key(text) for fragment in ("hrv", "cro")):
+        return _resolve("Croatia", strict=True)
     # Formal prefixes may be removed for an exact reference-table match, but
     # must not turn an ambiguous name into a fuzzy match for another country.
     return None if strict else resolve_country_flexible(text)

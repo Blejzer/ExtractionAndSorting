@@ -31,12 +31,16 @@ CROATIA = "Croatia, Europe & Eurasia"
 @pytest.mark.parametrize("value", [
     "REPUBLIKA HRVATSKA", "REPUBLIC OF CROATIA", "Republika   Hrvatska", "Republic of Croatia",
     "Hrvatska", "Croatian", "HR", "HRV", "C054", CROATIA,
+    "REPOBLIC OF CROATIA", "repoblic of croatia", "REPOBLIC OF HRVATSKA",
+    "Country: HRV", "Country: CRO", "cro", "HRVATSKA REPUBLIKA", "CROATIAN REPUBLIC",
+    "Country: hRvAtSkA", "Country: cRoAtIa", "Croation",
 ])
 def test_instructor_aliases_use_countries_reference_label(value):
     assert instructor_country_label(value) == CROATIA
     model = Instructor(name="Jane Sample", country=value, birth_country=value, citizenships=[value])
     assert model.country == model.birth_country == CROATIA
     assert model.citizenships == [CROATIA]
+    assert country_from_citizenships([value]) == CROATIA
 
 
 @pytest.mark.parametrize("country,variants", [
@@ -75,6 +79,9 @@ def test_canonical_label_comes_from_reference_data_instead_of_hardcoded_region(m
     monkeypatch.setattr(country_resolver, "COUNTRY_CACHE", [{"cid": "C054", "country": label,
         "_lower": label.lower(), "_normalized": country_resolver._normalize_ascii(label)}])
     assert instructor_country_label("REPUBLIKA HRVATSKA") == label
+    assert instructor_country_label("REPOBLIC OF CROATIA") == label
+    assert instructor_country_label("Country: HRV") == label
+    assert instructor_country_label("Country: CRO") == label
 
 
 def test_aliases_also_match_a_reference_country_stored_under_its_abbreviation(monkeypatch):
@@ -97,17 +104,30 @@ def test_country_and_citizenship_aliases_share_one_suggestion_and_keep_review_fl
     assert country_from_citizenships(["REPUBLIKA HRVATSKA", "Serbia"]) == ""
 
 
+def test_croatia_containment_does_not_collapse_multiple_citizenships():
+    assert instructor_citizenship_labels(["REPOBLIC OF CROATIA / Serbia"]) == [CROATIA, "Serbia, Europe & Eurasia"]
+    assert country_from_citizenships(["REPOBLIC OF CROATIA / Serbia"]) == ""
+
+
+def test_exact_reference_country_takes_priority_over_croatia_containment(monkeypatch):
+    label = "Micronesia, East Asia & Pacific"
+    monkeypatch.setattr(country_resolver, "COUNTRY_CACHE", country_resolver.get_country_cache() + [
+        {"cid": "C999", "country": label, "_lower": label.lower(), "_normalized": country_resolver._normalize_ascii(label)}])
+    assert instructor_country_label("Micronesia") == label
+
+
 @pytest.mark.parametrize("value", ["Ministry of the Interior, Republic of Croatia", "Croatian police, Zagreb", "Zagreb, Croatia"])
 def test_free_text_issuer_and_locations_are_preserved(value):
     snapshot = InstructorEvent(instructor_id="I1", event_id="E1", travel_doc_issued_by=value, traveling_from=value)
     assert snapshot.travel_doc_issued_by == snapshot.traveling_from == value
 
 
-def test_country_only_document_issuer_and_registration_fields_are_normalized():
-    snapshot = InstructorEvent(instructor_id="I1", event_id="E1", travel_doc_issued_by="REPUBLIC OF CROATIA")
+@pytest.mark.parametrize("raw", ["REPUBLIC OF CROATIA", "REPOBLIC OF CROATIA"])
+def test_country_only_document_issuer_and_registration_fields_are_normalized(raw):
+    snapshot = InstructorEvent(instructor_id="I1", event_id="E1", travel_doc_issued_by=raw)
     assert snapshot.travel_doc_issued_by == CROATIA
     values = instructor_registration({"birth_country": "REPUBLIKA HRVATSKA", "citizenships": ["REPUBLIC OF CROATIA"],
-                                      "travel_doc_issued_by": "REPUBLIC OF CROATIA"})
+                                      "travel_doc_issued_by": raw})
     assert values["birth_country"] == values["travel_doc_issued_by"] == CROATIA
     assert values["citizenships"] == [CROATIA]
 
@@ -117,8 +137,8 @@ def test_unknown_countries_remain_available_for_review():
     assert instructor_citizenship_labels(["Freedonia"]) == ["Freedonia"]
 
 
-def test_participant_normalization_and_document_issuers_are_unchanged():
-    raw = "REPUBLIC OF CROATIA"
+@pytest.mark.parametrize("raw", ["REPUBLIC OF CROATIA", "REPOBLIC OF CROATIA", "Country: CRO", "Country: HRV"])
+def test_participant_normalization_and_document_issuers_are_unchanged(raw):
     before = country_resolver.resolve_country_flexible(raw)
     snapshot = EventParticipant(event_id="E1", participant_id="P1", transportation="Air (Airplane)",
                                 traveling_from="Zagreb", returning_to="Zagreb", travel_doc_type="Passport",
@@ -128,10 +148,11 @@ def test_participant_normalization_and_document_issuers_are_unchanged():
     assert snapshot.to_mongo()["travel_doc_issued_by"] == raw
 
 
-def test_existing_country_alias_profile_keeps_id_and_event_links_on_reimport(storage):
+@pytest.mark.parametrize("raw_country", ["REPUBLIKA HRVATSKA", "REPOBLIC OF CROATIA", "Country: HRV", "Country: CRO"])
+def test_existing_country_alias_profile_keeps_id_and_event_links_on_reimport(storage, raw_country):
     repo = InstructorRepository()
     repo.collection = InstructorCollection()
-    raw_doc = {"_id": "I-legacy", "iid": "I-legacy", "name": "Jane SAMPLE", "country": "REPUBLIKA HRVATSKA",
+    raw_doc = {"_id": "I-legacy", "iid": "I-legacy", "name": "Jane SAMPLE", "country": raw_country,
                "birth_country": "REPUBLIC OF CROATIA", "citizenships": ["REPUBLIKA HRVATSKA"], "country_needs_review": True}
     repo.collection.docs[raw_doc["_id"]] = deepcopy(raw_doc)
     storage["instructor_repo"] = repo
@@ -178,9 +199,9 @@ def test_country_search_includes_legacy_alias_values():
 
 
 def test_existing_preview_displays_and_saves_canonical_country_fields(tmp_path):
-    data = {"event": _base_event(), "instructors": [{"name": "Jane Sample", "country": "REPUBLIKA HRVATSKA",
-        "birth_country": "REPUBLIC OF CROATIA", "citizenships": ["REPUBLIKA HRVATSKA", "REPUBLIC OF CROATIA"],
-        "travel_doc_issued_by": "REPUBLIC OF CROATIA", "country_needs_review": True}]}
+    data = {"event": _base_event(), "instructors": [{"name": "Jane Sample", "country": "REPOBLIC OF CROATIA",
+        "birth_country": "Country: HRV", "citizenships": ["REPOBLIC OF CROATIA", "Country: CRO"],
+        "travel_doc_issued_by": "REPOBLIC OF CROATIA", "country_needs_review": True}]}
     path = tmp_path / "countries.preview.json"
     path.write_text(json.dumps(data))
     app = create_app()
@@ -190,10 +211,10 @@ def test_existing_preview_displays_and_saves_canonical_country_fields(tmp_path):
     response = client.get(url)
     rendered = html.unescape(response.get_data(as_text=True))
     assert rendered.count('value="' + CROATIA + '"') >= 4
-    assert "REPUBLIKA HRVATSKA" not in rendered and "REPUBLIC OF CROATIA" not in rendered
+    assert all(raw not in rendered for raw in ("REPOBLIC OF CROATIA", "Country: HRV", "Country: CRO"))
     assert 'border-danger text-danger' in rendered
     assert json.loads(path.read_text()) == data
-    client.post(url, data={"upload_now": "0", "instructors[0][country]": "REPUBLIC OF CROATIA"})
+    client.post(url, data={"upload_now": "0", "instructors[0][country]": "Country: CRO"})
     saved = json.loads(path.read_text())["instructors"][0]
     assert saved["country"] == saved["birth_country"] == saved["travel_doc_issued_by"] == CROATIA
     assert saved["citizenships"] == [CROATIA] and saved["country_needs_review"] is True
