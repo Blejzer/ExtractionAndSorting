@@ -4,10 +4,26 @@
 <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4">
     <div>
         <h1 class="h3 mb-1">Import preview</h1>
-        <p class="text-muted mb-0">Review and adjust all parsed fields before committing the upload.</p>
+        <p class="text-muted mb-0">{{ 'Review instructors for this existing event.' if existing_event_mode else 'Review and adjust all parsed fields before committing the upload.' }}</p>
     </div>
     <a class="btn btn-outline-secondary mt-3 mt-md-0" href="{{ back_url if word_import else url_for('imports.upload_form') }}">Back</a>
 </div>
+
+{% if existing_event_mode %}
+<div class="alert alert-info" role="status" id="existingEventStatus">
+    <strong>Event {{ instructor_existing_event.eid }} already exists.</strong>
+    {% if attendance_review.total == 1 and attendance_review.loaded == 1 %}
+    <p class="mb-1">The participant from this file is already loaded.</p>
+    {% elif attendance_review.total and attendance_review.loaded == attendance_review.total %}
+    <p class="mb-1">All {{ attendance_review.total }} participants from this file are already loaded.</p>
+    {% elif attendance_review.total %}
+    <p class="mb-1">{{ attendance_review.loaded }} of {{ attendance_review.total }} participants from this file are already loaded. See their attendance status below.</p>
+    {% else %}
+    <p class="mb-1">No participants were found in this file.</p>
+    {% endif %}
+    {% if instructors %}<p class="mb-0">Review the instructors below, then choose <strong>Import instructors only</strong>.</p>{% else %}<p class="mb-0">No instructors were found to import.</p>{% endif %}
+</div>
+{% endif %}
 
 {% set participant_labels = {
 'pid': 'Participant ID',
@@ -69,7 +85,14 @@
             {% endif %}
         </div>
 
-        {% if event %}
+        {% if existing_event_mode %}
+        <dl class="row">
+            <dt class="col-sm-3">Event ID</dt><dd class="col-sm-9">{{ instructor_existing_event.eid }}</dd>
+            <dt class="col-sm-3">Title</dt><dd class="col-sm-9">{{ instructor_existing_event.title }}</dd>
+            <dt class="col-sm-3">Place</dt><dd class="col-sm-9">{{ instructor_existing_event.place or '—' }}</dd>
+        </dl>
+        <a href="{{ url_for('events.event_detail', eid=instructor_existing_event.eid) }}">View existing event</a>
+        {% elif event %}
         {% if event_errors %}
         <div class="alert alert-danger" role="alert">Correct the highlighted event fields before uploading.</div>
         {% endif %}
@@ -129,6 +152,54 @@
         {% endif %}
     </section>
 
+    {% if not word_import %}
+    <section class="mb-5" aria-label="Instructors to import">
+        <h2 class="h4">Instructors <span class="badge text-bg-light">{{ instructors|length }} total</span></h2>
+        {% if instructors %}
+        <p class="text-muted">Review the instructor roster extracted from tableInst. A name is required; other fields are optional.</p>
+        {% for instructor in instructors %}
+        {% set instructor_index = loop.index0 %}
+        <fieldset class="border rounded p-3 mb-3">
+            <legend class="float-none w-auto px-2 h6">Instructor {{ loop.index }}</legend>
+            {% set instructor_errors = instructor.get('_field_errors', {}) %}
+            {% if instructor_errors %}<div class="alert alert-danger">Correct the highlighted instructor fields before importing.</div>{% endif %}
+            {% for group_label, fields in instructor_groups %}
+            <h3 class="h6 mt-3">{{ group_label }}</h3>
+            <div class="row g-3">
+            {% for field in fields %}
+            <div class="col-md-6 col-lg-4">
+                {% set country_review = field == 'country' and instructor.get('country_needs_review') %}
+                {% set value = instructor.get(field) %}
+                <label class="form-label" for="instructor_{{ instructor_index }}_{{ field }}">{{ instructor_labels.get(field, field.replace('_', ' ')|capitalize) }}</label>
+                <input class="form-control{% if country_review %} border-danger text-danger{% endif %}{% if field in instructor_errors %} is-invalid{% endif %}" id="instructor_{{ instructor_index }}_{{ field }}" name="instructors[{{ instructor_index }}][{{ field }}]" type="text" value="{{ value|join('; ') if field == 'citizenships' and value else value if value is not none else '' }}"{% if field == 'transportation' %} list="transportChoices"{% endif %}{% if country_review %} aria-describedby="instructor_{{ instructor_index }}_country_review_note"{% endif %}>
+                {% if field in instructor_errors %}<div class="invalid-feedback d-block">{{ instructor_errors[field] }}</div>{% endif %}
+                {% if country_review %}
+                <p class="small text-danger mb-1" id="instructor_{{ instructor_index }}_country_review_note">Taken from citizenship. Review the representing country.</p>
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="instructor_{{ instructor_index }}_country_reviewed" name="instructors[{{ instructor_index }}][country_reviewed]" value="1">
+                    <label class="form-check-label" for="instructor_{{ instructor_index }}_country_reviewed">Country reviewed</label>
+                </div>
+                {% endif %}
+            </div>
+            {% endfor %}
+            </div>
+            {% endfor %}
+            {% if 'record' in instructor_errors %}<p class="text-danger">{{ instructor_errors['record'] }}</p>{% endif %}
+        </fieldset>
+        {% endfor %}
+        {% if instructor_existing_event %}
+        <button class="btn btn-primary" type="submit" name="upload_instructors_only" value="1">Import instructors only</button>
+        <p class="small text-muted mt-2">Adds instructors to this event and keeps its existing details and participant roster.</p>
+        {% endif %}
+        {% else %}
+        <p class="text-muted">No instructors found. Workbooks without tableInst can still be imported.</p>
+        {% endif %}
+    </section>
+    {% endif %}
+
+    {% if existing_event_mode %}
+    {% include '_existing_event_participants.html' %}
+    {% else %}
     <section>
         <div class="d-flex justify-content-between align-items-center mb-3">
             <h2 class="h4 mb-0">Participants</h2>
@@ -331,6 +402,7 @@
         <div class="alert alert-info" role="alert">No participants were found in the preview file.</div>
         {% endif %}
     </section>
+    {% endif %}
 
     <div class="mt-5 d-flex gap-3 justify-content-end">
         <button class="btn btn-success" type="submit">Save preview</button>
@@ -348,8 +420,16 @@
         if (!uploadField) {
             return;
         }
-        form.addEventListener('submit', function () {
-            const shouldUpload = window.confirm('Upload this event and its participants to the database now?');
+        form.addEventListener('submit', function (event) {
+            if (event.submitter && event.submitter.name === 'upload_instructors_only') {
+                uploadField.value = '0';
+                return;
+            }
+            {% if existing_event_mode %}
+            uploadField.value = '0';
+            return;
+            {% endif %}
+            const shouldUpload = window.confirm('Upload this event, its participants and instructors to the database now?');
             uploadField.value = shouldUpload ? '1' : '0';
         });
     });

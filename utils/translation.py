@@ -64,7 +64,9 @@ def translate(text: str, output_lang: str, input_lang: str | None = None) -> str
                 f"Detected language '{detected}' does not match provided '{input_lang}'"
             )
 
-        return data[0][0][0]
+        # Google returns one segment per sentence/paragraph for longer text.
+        # Keep the complete biography instead of just its first segment.
+        return "".join(segment[0] for segment in data[0] if segment and segment[0]) or text
 
     except Exception:
         key = (text.lower(), output_lang.lower())

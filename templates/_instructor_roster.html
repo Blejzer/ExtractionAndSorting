@@ -1,0 +1,14 @@
+<div class="table-responsive">
+  <table class="table table-striped align-middle">
+    <thead><tr><th scope="col">Name</th><th scope="col">Representing country</th><th scope="col">Position</th><th scope="col">Organization</th>{% if event is defined %}<th scope="col">Registration details</th>{% endif %}</tr></thead>
+    <tbody>
+    {% for instructor in instructors %}
+      <tr>
+        <td><a href="{{ request.script_root }}/instructors/{{ instructor.iid|urlencode }}">{{ instructor.name }}</a></td>
+        <td{% if instructor.country_needs_review %} class="text-danger"{% endif %}>{{ instructor.country or '—' }}{% if instructor.country_needs_review %}<small class="d-block">From citizenship — review needed</small>{% endif %}</td><td>{{ instructor.position or '—' }}</td><td>{{ instructor.organization or '—' }}</td>
+        {% if event is defined %}<td><a href="{{ request.script_root }}/instructors/{{ instructor.iid|urlencode }}/events/{{ event.eid|urlencode }}">Event details</a></td>{% endif %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>

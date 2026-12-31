@@ -34,11 +34,9 @@ class IbanType(StrEnum):
     usd = "USD"
     multi = "Multi-currency"
 
-class EventParticipant(BaseModel):
+class EventAttendanceDetails(BaseModel):
+    """Travel documents, transportation and reimbursement details for attendance."""
     model_config = ConfigDict(use_enum_values=True, str_strip_whitespace=True, str_max_length=5000)
-
-    event_id: str = Field(min_length=1)
-    participant_id: str = Field(min_length=1)
 
     # per-event snapshot of mutable fields
     transportation: Transport
@@ -99,9 +97,6 @@ class EventParticipant(BaseModel):
         if errors:
             raise ValueError(next(iter(errors.values())))
         value = data.get("travel_doc_type")
-        if value is None:
-            return data
-
         if isinstance(value, DocType):
             data["travel_doc_type"] = (
                 value if value == DocType.passport else DocType.id_card)
@@ -109,7 +104,7 @@ class EventParticipant(BaseModel):
         # ⬇️ CRITICAL: coerce dates to datetime (UTC)
         for k in ("travel_doc_issue_date", "travel_doc_expiry_date"):
             if k in data:
-                coerced = EventParticipant._to_datetime_utc(coerce_datetime(data.get(k)))
+                coerced = cls._to_datetime_utc(coerce_datetime(data.get(k)))
                 data[k] = coerced
         return data
 
@@ -120,16 +115,21 @@ class EventParticipant(BaseModel):
         return self
 
     def to_mongo(self) -> dict:
-        """Serialize the event-participant snapshot for MongoDB.
+        """Serialize an attendance snapshot for MongoDB.
         Pydantic already keeps datetime objects; drop None fields"""
         return self.model_dump(exclude_none=True, mode="python")
 
     @classmethod
-    def from_mongo(cls, doc: dict | None) -> "EventParticipant | None":
-        """Hydrate an EventParticipant from a MongoDB document."""
+    def from_mongo(cls, doc: dict | None) -> "EventAttendanceDetails | None":
+        """Hydrate an attendance snapshot from a MongoDB document."""
         if not doc:
             return None
         try:
             return cls.model_validate(doc)
         except ValidationError:
             return None
+
+
+class EventParticipant(EventAttendanceDetails):
+    event_id: str = Field(min_length=1)
+    participant_id: str = Field(min_length=1)

@@ -34,12 +34,15 @@ class Event:
     training_areas: list[str] | None = None
     invited_countries: list[str] | None = None
     expected_per_country: int | None = None
+    instructors: List[str] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         if self.start_date and self.end_date and self.start_date > self.end_date:
             raise ValueError("start_date must be on or before end_date")
         if any((not pid) or (not str(pid).strip()) for pid in self.participants):
             raise ValueError("participants must contain only non-empty strings")
+        if any(not isinstance(iid, str) or not iid.strip() for iid in self.instructors):
+            raise ValueError("instructors must contain only non-empty strings")
         for values, allowed, label in (
             (self.training_areas, TRAINING_AREAS, "training areas"),
             (self.invited_countries, COUNTRIES, "invited countries"),
@@ -67,6 +70,7 @@ class Event:
             "type": self.type,
             "cost": self.cost,
             "participants": list(self.participants),
+            "instructors": list(self.instructors),
             "created_at": self.created_at,
             "updated_at": self.updated_at,
         }
@@ -99,6 +103,7 @@ class Event:
             type=doc.get("type"),
             cost=doc.get("cost"),
             participants=list(participants),
+            instructors=list(doc.get("instructors") or []),
             created_at=doc.get("created_at"),
             updated_at=doc.get("updated_at"),
             audit=list(audit),
@@ -119,6 +124,7 @@ class Event:
             "type": self.type,
             "cost": self.cost,
             "participants": list(self.participants),
+            "instructors": list(self.instructors),
             "created_at": self.created_at,
             "updated_at": self.updated_at,
             "audit": [dict(entry) for entry in self.audit],

@@ -263,6 +263,7 @@ def event_detail(eid: str):
         "event_detail.html",
         event=detail.event,
         participants=detail.participants,
+        instructors=detail.instructors,
         test_statistics=event_test_statistics(eid),
         participant_sort=participant_sort,
         participant_direction=participant_direction,

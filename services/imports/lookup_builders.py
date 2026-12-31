@@ -22,12 +22,19 @@ TRANSLATED_FIELDS = ("travel_doc_issued_by", "organization", "unit", "rank", "bi
 TRANSLATION_WORKERS = 5
 
 
-def translate_participant_records(records: list[dict]) -> None:
+def _cell_text(value: object) -> str:
+    """Keep empty Excel cells empty instead of importing 'None' or 'nan'."""
+    if value is None or pd.isna(value):
+        return ""
+    return normalize_text(str(value))
+
+
+def _translate_record_fields(records: list[dict], fields: tuple[str, ...]) -> None:
     """Translate distinct nonempty values concurrently for one import only."""
     texts = dict.fromkeys(
         record.get(field, "")
         for record in records
-        for field in TRANSLATED_FIELDS
+        for field in fields
         if record.get(field)
     )
     if not texts:
@@ -36,11 +43,21 @@ def translate_participant_records(records: list[dict]) -> None:
         translations = dict(zip(texts, executor.map(lambda text: translate(text, "en"), texts)))
     # Snapshot the results before mutating aliased lookup entries.
     updates = [
-        (record, {field: translations[record[field]] for field in TRANSLATED_FIELDS if record.get(field)})
+        (record, {field: translations[record[field]] for field in fields if record.get(field)})
         for record in records
     ]
     for record, values in updates:
         record.update(values)
+
+
+def translate_participant_records(records: list[dict]) -> None:
+    """Translate the existing participant fields to English."""
+    _translate_record_fields(records, TRANSLATED_FIELDS)
+
+
+def translate_instructor_biographies(records: list[dict]) -> None:
+    """Translate instructor bios using the existing auto-detecting service."""
+    _translate_record_fields(records, ("bio_short",))
 
 
 def collect_doc_type(value: object) -> str:
@@ -83,21 +100,23 @@ def build_lookup_participantslista(df_positions: pd.DataFrame) -> Dict[str, Dict
     pos_col = next((c for c in df_positions.columns if "position" in c.lower()), None)
     phone_col = next((c for c in df_positions.columns if "phone" in c.lower()), None)
     email_col = next((c for c in df_positions.columns if "email" in c.lower()), None)
+    country_col = next((c for c in df_positions.columns if c.strip().casefold() == "country"), None)
 
     look: Dict[str, Dict[str, str]] = {}
     if not name_col:
         return look
 
     for _, row in df_positions.iterrows():
-        raw = normalize_text(str(row.get(name_col, "")))
+        raw = _cell_text(row.get(name_col))
         key = _name_key_from_raw(raw)
         if not key:
             continue
         phone_value = normalize_phone(row.get(phone_col, "")) if phone_col else None
         look[key] = {
-            "position": normalize_text(str(row.get(pos_col, ""))) if pos_col else "",
+            "position": _cell_text(row.get(pos_col)) if pos_col else "",
             "phone": phone_value or "",
-            "email": normalize_text(str(row.get(email_col, ""))) if email_col else "",
+            "email": _cell_text(row.get(email_col)) if email_col else "",
+            "country": _cell_text(row.get(country_col)) if country_col else "",
         }
     return look
 
@@ -118,9 +137,9 @@ def build_lookup_main_online(df_online: pd.DataFrame, *, translate_fields: bool 
 
     look: Dict[str, Dict[str, object]] = {}
     for _, row in df_online.iterrows():
-        first = normalize_text(str(row.get(col("Name")) or ""))
-        middle = normalize_text(str(row.get(col("Middle name")) or ""))
-        last = normalize_text(str(row.get(col("Last name")) or ""))
+        first = _cell_text(row.get(col("Name")))
+        middle = _cell_text(row.get(col("Middle name")))
+        last = _cell_text(row.get(col("Last name")))
 
         if not first and not last:
             continue
@@ -141,7 +160,7 @@ def build_lookup_main_online(df_online: pd.DataFrame, *, translate_fields: bool 
         birth_country_raw = re.sub(
             r",\s*world$",
             "",
-            normalize_text(str(row.get(col("Country of Birth"), ""))),
+            _cell_text(row.get(col("Country of Birth"))),
             flags=re.IGNORECASE,
         )
 
@@ -156,9 +175,9 @@ def build_lookup_main_online(df_online: pd.DataFrame, *, translate_fields: bool 
         transport_other_col = col("Transportation (Other)")
         iban_type_col = col("IBAN Type")
 
-        transportation_value = str(row.get(transportation_col, "")) if transportation_col else ""
-        transport_other_value = str(row.get(transport_other_col, "")) if transport_other_col else ""
-        iban_type_value = str(row.get(iban_type_col, "")) if iban_type_col else ""
+        transportation_value = _cell_text(row.get(transportation_col)) if transportation_col else ""
+        transport_other_value = _cell_text(row.get(transport_other_col)) if transport_other_col else ""
+        iban_type_value = _cell_text(row.get(iban_type_col)) if iban_type_col else ""
 
         # --- Compose normalized entry ---
         phone_col = col("Phone number")
@@ -167,36 +186,39 @@ def build_lookup_main_online(df_online: pd.DataFrame, *, translate_fields: bool 
 
         entry = {
             "name": _to_app_display_name(" ".join([first, middle, last]).strip()),
+            "country": _cell_text(row.get(col("Country"))),
+            "position_online": _cell_text(row.get(col("Position"))),
             "gender": gender,
             "dob": row.get(col("Date of Birth (DOB)")),
-            "pob": normalize_text(str(row.get(col("Place Of Birth (POB)"), ""))),
+            "pob": _cell_text(row.get(col("Place Of Birth (POB)"))),
             "birth_country": birth_country_raw,
             "citizenships": [
                 normalize_text(x)
-                for x in re.split(r"[;,]", str(row.get(col("Citizenship(s)"), "")))
+                for x in re.split(r"[;,]", _cell_text(row.get(col("Citizenship(s)"))))
                 if normalize_text(x)
             ],
-            "email_list": normalize_text(str(row.get(col("Email address"), ""))),
+            "email_list": _cell_text(row.get(col("Email address"))),
             "phone_list": phone_list_value,
             "travel_doc_type": travel_doc_type_raw,
-            "travel_doc_number": normalize_text(str(row.get(col("Traveling document number"), ""))),
+            "travel_doc_number": _cell_text(row.get(col("Traveling document number"))),
             "travel_doc_issue": row.get(col("Traveling document issuance date")),
             "travel_doc_expiry": row.get(col("Traveling document expiration date")),
-            "travel_doc_issued_by": normalize_text(str(row.get(col("Traveling document issued by"), ""))),
+            "travel_doc_issued_by": _cell_text(row.get(col("Traveling document issued by"))),
+            "requires_visa_hr": _cell_text(row.get(col("Do you require Visa to travel to Croatia"))),
             "transportation_declared": transportation_value.strip(),
             "transport_other": transport_other_value.strip(),
-            "traveling_from_declared": normalize_text(str(row.get(col("Traveling from"), ""))),
-            "returning_to": normalize_text(str(row.get(col("Returning to"), ""))),
-            "diet_restrictions": normalize_text(str(row.get(col("Diet restrictions"), ""))),
-            "organization": normalize_text(str(row.get(col("Organization"), ""))),
-            "unit": normalize_text(str(row.get(col("Unit"), ""))),
-            "rank": normalize_text(str(row.get(col("Rank"), ""))),
-            "intl_authority": normalize_text(str(row.get(col("Authority"), ""))),
-            "bio_short": normalize_text(str(row.get(col("Short professional biography"), ""))),
-            "bank_name": normalize_text(str(row.get(col("Bank name"), ""))),
-            "iban": normalize_text(str(row.get(col("IBAN"), ""))),
+            "traveling_from_declared": _cell_text(row.get(col("Traveling from"))),
+            "returning_to": _cell_text(row.get(col("Returning to"))),
+            "diet_restrictions": _cell_text(row.get(col("Diet restrictions"))),
+            "organization": _cell_text(row.get(col("Organization"))),
+            "unit": _cell_text(row.get(col("Unit"))),
+            "rank": _cell_text(row.get(col("Rank"))),
+            "intl_authority": _cell_text(row.get(col("Authority"))),
+            "bio_short": _cell_text(row.get(col("Short professional biography"))),
+            "bank_name": _cell_text(row.get(col("Bank name"))),
+            "iban": _cell_text(row.get(col("IBAN"))),
             "iban_type": iban_type_value.strip(),
-            "swift": normalize_text(str(row.get(col("SWIFT"), ""))),
+            "swift": _cell_text(row.get(col("SWIFT"))),
         }
 
         for nk in keys:

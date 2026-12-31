@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Instructors{% endblock %}
+{% block content %}
+<h1>Instructors</h1>
+<p class="text-muted">{{ total }} instructor{{ '' if total == 1 else 's' }}</p>
+<form class="mb-4" method="get">
+  <label class="form-label" for="instructorSearch">Search by name, country, position, organization or email</label>
+  <div class="input-group">
+    <input class="form-control" id="instructorSearch" name="search" type="search" value="{{ search }}">
+    <button class="btn btn-outline-secondary" type="submit">Search</button>
+    {% if search %}<a class="btn btn-outline-secondary" href="{{ url_for('instructors.show_instructors') }}">Clear</a>{% endif %}
+  </div>
+</form>
+{% if instructors %}
+{% include '_instructor_roster.html' %}
+{% else %}
+<p class="text-muted">{{ 'No instructors match your search.' if search else 'No instructors imported yet. Import a Master Tracer workbook to add its instructor roster.' }}</p>
+{% endif %}
+{% if pages > 1 %}
+<nav aria-label="Instructor pages" class="d-flex align-items-center gap-3">
+  {% if page > 1 %}<a href="{{ url_for('instructors.show_instructors', search=search, page=page-1) }}">Previous</a>{% endif %}
+  <span>Page {{ page }} of {{ pages }}</span>
+  {% if page < pages %}<a href="{{ url_for('instructors.show_instructors', search=search, page=page+1) }}">Next</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

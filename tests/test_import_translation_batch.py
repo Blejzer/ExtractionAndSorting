@@ -63,6 +63,24 @@ def test_translation_retains_existing_offline_fallback(monkeypatch):
     assert records[0]["bio_short"] == "Hello everyone"
 
 
+def test_instructor_biographies_translate_once_and_leave_other_fields_untouched(monkeypatch):
+    calls = []
+    monkeypatch.setattr(builders, "translate", lambda text, lang: calls.append((text, lang)) or "English biography")
+    records = [
+        {"bio_short": "Biografía profesional", "organization": "Academia", "country": "Croatia", "country_needs_review": True},
+        {"bio_short": "Biografía profesional", "unit": "Unidad"},
+        {"bio_short": ""},
+        {},
+    ]
+    builders.translate_instructor_biographies(records)
+    assert calls == [("Biografía profesional", "en")]
+    assert records[0] == {"bio_short": "English biography", "organization": "Academia", "country": "Croatia", "country_needs_review": True}
+    assert records[1] == {"bio_short": "English biography", "unit": "Unidad"}
+    assert records[2:] == [{"bio_short": ""}, {}]
+    builders.translate_instructor_biographies([{"bio_short": "Biografía profesional"}])
+    assert len(calls) == 2  # Retry on later imports; no cross-import cache.
+
+
 def test_preview_translates_all_participants_and_excludes_staff(tmp_path, monkeypatch):
     from io import BytesIO
     from openpyxl import load_workbook
