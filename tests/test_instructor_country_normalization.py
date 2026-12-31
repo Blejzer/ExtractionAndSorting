@@ -39,6 +39,37 @@ def test_instructor_aliases_use_countries_reference_label(value):
     assert model.citizenships == [CROATIA]
 
 
+@pytest.mark.parametrize("country,variants", [
+    ("United States", ["US", "USA", "U.S.", "U.S.A.", "United States of America", "American"]),
+    ("Montenegro", ["Montenegrin", "Crna Gora", "Republika Crna Gora", "Republic of Montenegro", "ME", "MNE"]),
+    ("Bosnia and Herzegovina", ["Bosnia", "Bosnian", "Bosnia Herzegovina", "Bosna i Hercegovina", "BiH", "B&H", "BA",
+                               "Republic of Bosnia and Herzegovina"]),
+    ("Serbia", ["Serbian", "Srbija", "Republika Srbija", "Republic of Serbia", "RS", "SRB"]),
+    ("Albania", ["Albanian", "Shqipëri", "Shqipëria", "Republika e Shqipërisë", "Republic of Albania", "AL", "ALB"]),
+    ("Kosovo", ["Kosovar", "Kosovan", "Kosova", "Kosovë", "Republika e Kosovës", "Republika Kosovo", "Republic of Kosovo",
+                "XK", "XKX", "RKS"]),
+    ("North Macedonia", ["Macedonia", "Macedonian", "Makedonija", "Severna Makedonija", "Sjeverna Makedonija",
+                         "Republika Severna Makedonija", "Republika Sjeverna Makedonija", "Republic of North Macedonia",
+                         "MK", "MKD", "NMK"]),
+])
+def test_all_instructor_countries_normalize_profile_citizenship_and_issuer(monkeypatch, country, variants):
+    # US is not in the default test reference table. Its label, like every
+    # other country's, must be read from the table rather than invented.
+    us_label = "United States, Western Hemisphere"
+    monkeypatch.setattr(country_resolver, "COUNTRY_CACHE", country_resolver.get_country_cache() + [
+        {"cid": "C233", "country": us_label, "_lower": us_label.lower(),
+         "_normalized": country_resolver._normalize_ascii(us_label)}])
+    label = us_label if country == "United States" else f"{country}, Europe & Eurasia"
+    for raw in [country, label, *variants]:
+        for value in (raw, raw.lower(), raw.upper()):
+            model = Instructor(name="Jane Sample", country=value, birth_country=value, citizenships=[value, label])
+            assert model.country == model.birth_country == label, value
+            assert model.citizenships == [label], value
+            assert country_from_citizenships([value, label]) == label, value
+            snapshot = InstructorEvent(instructor_id="I1", event_id="E1", travel_doc_issued_by=value)
+            assert snapshot.travel_doc_issued_by == label, value
+
+
 def test_canonical_label_comes_from_reference_data_instead_of_hardcoded_region(monkeypatch):
     label = "Croatia, Reference Region"
     monkeypatch.setattr(country_resolver, "COUNTRY_CACHE", [{"cid": "C054", "country": label,

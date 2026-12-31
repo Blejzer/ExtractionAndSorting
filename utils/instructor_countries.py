@@ -11,11 +11,22 @@ def _key(value):
     return re.sub(r"[^a-z0-9]", "", text.casefold())
 
 
+# These aliases are instructor-specific. Display labels and IDs still come
+# from the countries reference collection, including its regional suffixes.
 _ALIASES = {
-    "republikahrvatska": "Croatia", "republicofcroatia": "Croatia", "hrvatska": "Croatia",
-    "croatian": "Croatia", "hr": "Croatia", "hrv": "Croatia", "rh": "Croatia",
-    "usa": "United States", "us": "United States", "american": "United States",
-    "unitedstatesofamerica": "United States",
+    _key(alias): country
+    for country, aliases in {
+        "Croatia": ("Republika Hrvatska", "Republic of Croatia", "Hrvatska", "Croatian", "HR", "HRV", "RH"),
+        "United States": ("USA", "US", "American", "United States of America"),
+        "Montenegro": ("Montenegrin", "Crna Gora", "Republika Crna Gora", "ME", "MNE"),
+        "Bosnia and Herzegovina": ("Bosnia", "Bosnian", "Bosnia Herzegovina", "Bosna i Hercegovina", "BiH", "BH", "BA"),
+        "Serbia": ("Serbian", "Srbija", "Republika Srbija", "RS", "SRB"),
+        "Albania": ("Albanian", "Shqipëri", "Shqipëria", "Republika e Shqipërisë", "AL", "ALB"),
+        "Kosovo": ("Kosovar", "Kosovan", "Kosova", "Kosovë", "Republika e Kosovës", "Republika Kosovo", "XK", "XKX", "RKS"),
+        "North Macedonia": ("Macedonia", "Macedonian", "Makedonija", "Severna Makedonija", "Sjeverna Makedonija",
+                            "Republika Severna Makedonija", "Republika Sjeverna Makedonija", "MK", "MKD", "NMK"),
+    }.items()
+    for alias in aliases
 }
 
 

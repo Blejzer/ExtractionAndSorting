@@ -16,6 +16,11 @@ conventions as participants; legacy profiles can omit those fields.
 Instructor representing country, birth country and citizenships use the display
 labels from `countries`, including the region. Instructor-only aliases such as
 REPUBLIKA HRVATSKA and REPUBLIC OF CROATIA resolve to the Croatia record.
+The same normalization covers the United States, Montenegro, Bosnia and
+Herzegovina, Serbia, Albania, Kosovo and North Macedonia, including common
+English names, Latin-script local names and two/three-letter abbreviations
+(for example US/USA, Crna Gora/MNE, BiH, Srbija/SRB, Shqipëria/ALB,
+Republika e Kosovës/XK and Severna Makedonija/MKD).
 Country-only document issuers are normalized too; issuing agencies and cities
 remain free text. This does not change participant country processing.
 Instructors are kept separate from participants, facilitators and technicians.
