@@ -29,12 +29,12 @@ def _cell_text(value: object) -> str:
     return normalize_text(str(value))
 
 
-def translate_participant_records(records: list[dict]) -> None:
+def _translate_record_fields(records: list[dict], fields: tuple[str, ...]) -> None:
     """Translate distinct nonempty values concurrently for one import only."""
     texts = dict.fromkeys(
         record.get(field, "")
         for record in records
-        for field in TRANSLATED_FIELDS
+        for field in fields
         if record.get(field)
     )
     if not texts:
@@ -43,11 +43,21 @@ def translate_participant_records(records: list[dict]) -> None:
         translations = dict(zip(texts, executor.map(lambda text: translate(text, "en"), texts)))
     # Snapshot the results before mutating aliased lookup entries.
     updates = [
-        (record, {field: translations[record[field]] for field in TRANSLATED_FIELDS if record.get(field)})
+        (record, {field: translations[record[field]] for field in fields if record.get(field)})
         for record in records
     ]
     for record, values in updates:
         record.update(values)
+
+
+def translate_participant_records(records: list[dict]) -> None:
+    """Translate the existing participant fields to English."""
+    _translate_record_fields(records, TRANSLATED_FIELDS)
+
+
+def translate_instructor_biographies(records: list[dict]) -> None:
+    """Translate instructor bios using the existing auto-detecting service."""
+    _translate_record_fields(records, ("bio_short",))
 
 
 def collect_doc_type(value: object) -> str:

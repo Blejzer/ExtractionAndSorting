@@ -138,6 +138,53 @@ def test_parser_extracts_and_enriches_instructors_without_changing_attendance(tm
     assert "grade" not in jane and "transportation" in jane
 
 
+@pytest.mark.parametrize("legacy", [False, True], ids=["26M5", "25M1"])
+def test_instructor_bios_translate_in_preview_and_save_complete_text(tmp_path, monkeypatch, storage, legacy):
+    import services.import_service_v2 as imports
+    from utils import translation
+
+    path = tmp_path / "PFE26M5.xlsx"
+    sample_layout_workbook(path, legacy=legacy)
+    book = openpyxl.load_workbook(path)
+    online = book["Main Online" if legacy else "MAIN ONLINE"]
+    columns = {cell.value: cell.column for cell in online[2] if cell.value}
+    source = "Es instructora. Tiene experiencia."
+    english = "She is an instructor. She has experience."
+    participant_bio = "An experienced participant."
+    online.cell(3, columns["Short professional biography"], participant_bio)
+    for row in (4, 5):
+        online.cell(row, columns["Short professional biography"], source)
+        online.cell(row, columns["Gender"], "Female")
+        online.cell(row, columns["Date of Birth (DOB)"], datetime(1980, 1, 1))
+    book.save(path)
+
+    calls = []
+
+    def translate_response(url, *, params, timeout):
+        assert url == translation.GOOGLE_TRANSLATE_URL
+        assert params["sl"] == "auto" and params["tl"] == "en"
+        text = params["q"]
+        calls.append(text)
+        response = MagicMock()
+        segments = [["She is an instructor. ", "Es instructora. "], ["She has experience.", "Tiene experiencia."]]
+        response.json.return_value = [segments, None, "es"] if text == source else [[[text, text]], None, "en"]
+        return response
+
+    monkeypatch.setattr(translation.requests, "get", translate_response)
+    monkeypatch.setattr(imports, "PREVIEW_PARTICIPANT_LOOKUP", False)
+    preview = imports.parse_for_commit(str(path))["preview"]
+    assert [person["bio_short"] for person in preview["instructors"]] == [english, english]
+    assert preview["participants"][0]["bio_short"] == participant_bio
+    assert calls.count(source) == 1
+    assert "Fictional academy" not in calls  # Instructor translation is limited to bios.
+
+    event = Event(eid=preview["event"]["eid"], title="Existing event", participants=["P1"])
+    storage["event_repo"].events[event.eid] = event
+    upload_preview_data(preview, existing_event_id=event.eid, instructors_only=True, **storage)
+    assert [person.bio_short for person in storage["instructor_repo"].records.values()] == [english, english]
+    assert event.participants == ["P1"]
+
+
 def test_malformed_instructor_table_is_reported(tmp_path):
     from services.import_service_v2 import parse_for_commit
     path = tmp_path / "PFE26M1.xlsx"

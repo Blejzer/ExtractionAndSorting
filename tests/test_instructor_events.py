@@ -144,6 +144,7 @@ def test_parser_and_preview_keep_all_registration_fields(tmp_path, monkeypatch):
         online.cell(4, columns[field], value)
     book.save(path)
     monkeypatch.setattr(parser, "translate_participant_records", lambda records: None)
+    monkeypatch.setattr(parser, "translate_instructor_biographies", lambda records: None)
     monkeypatch.setattr(parser, "PREVIEW_PARTICIPANT_LOOKUP", False)
     data = parser.parse_for_commit(str(path))["preview"]["instructors"][0]
     assert data["dob"] == "1980-02-10" and data["unit"] == "Training"

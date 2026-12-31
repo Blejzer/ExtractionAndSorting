@@ -13,6 +13,13 @@ The registration import also retains gender, date/place/country of birth,
 citizenships, diet, unit, rank, international authority and biography in the
 instructor profile. Supplied values use the same date, email, phone and gender
 conventions as participants; legacy profiles can omit those fields.
+Instructor biographies are translated to English during Master Tracker import
+using the existing Google Translate helper (`utils/translation.py`), with
+automatic source-language detection. Empty bios are skipped, duplicate bios
+are translated once per import, and the complete translated text is shown in
+the editable preview and saved as `instructors.bio_short`. English text stays
+in English. If the service is unavailable, the original text is retained so
+the import can continue; it can be reviewed or translated on a later import.
 Instructor representing country, birth country and citizenships use the display
 labels from `countries`, including the region. Instructor-only aliases such as
 REPUBLIKA HRVATSKA and REPUBLIC OF CROATIA resolve to the Croatia record.

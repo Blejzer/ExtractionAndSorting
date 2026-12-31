@@ -80,6 +80,7 @@ from services.imports.lookup_builders import (
     build_lookup_main_online,
     build_lookup_participantslista,
     finalize_doc_type_cache,
+    translate_instructor_biographies,
     translate_participant_records,
 )
 from services.imports.normalize import normalize_text
@@ -751,6 +752,7 @@ def parse_for_commit(path: str, *, preview_only: bool = True) -> dict:
     # 4. Assemble Final Payload
     # --------------------------------------------------------------------------
     translate_participant_records(attendees)
+    translate_instructor_biographies(list(instructors.values()))
 
     if DEBUG_PRINT:
         print("[STEP] Initial participant list:")
