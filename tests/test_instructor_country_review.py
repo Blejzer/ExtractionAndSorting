@@ -1,6 +1,7 @@
 """Representing countries suggested from citizenship stay visible for review."""
 
 import json
+import re
 from unittest.mock import MagicMock
 
 import openpyxl
@@ -67,7 +68,7 @@ def test_preview_saving_keeps_red_flag_until_country_reviewed(tmp_path):
     client.post(url, data={"upload_now": "0", "instructors[0][country_reviewed]": "1",
                            "instructors[0][country]": "Croatia"})
     saved = json.loads(path.read_text())["instructors"][0]
-    assert saved["country"] == "Croatia" and saved["country_needs_review"] is False
+    assert saved["country"] == "Croatia, Europe & Eurasia" and saved["country_needs_review"] is False
     assert b'border-danger text-danger' not in client.get(url).data
 
 
@@ -78,6 +79,10 @@ class InstructorCollection:
     def find_one(self, query, *, session=None):
         doc = self.docs.get(query["_id"])
         return dict(doc) if doc else None
+
+    def find(self, query, *, session=None):
+        regex = query.get("name", {}).get("$regex", "")
+        return [dict(doc) for doc in self.docs.values() if re.search(regex, doc.get("name", ""), re.IGNORECASE)]
 
     def update_one(self, query, update, *, upsert=False, session=None):
         iid = query["_id"]

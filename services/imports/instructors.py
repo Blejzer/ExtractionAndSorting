@@ -1,8 +1,7 @@
 """Country suggestions for instructor import review."""
 
-from utils.country_resolver import _split_multi_country, resolve_country_flexible
-from utils.names import participant_name_key
 from utils.dates import date_to_iso
+from utils.instructor_countries import instructor_citizenship_labels, normalize_instructor_record
 
 
 INSTRUCTOR_GROUPS = (
@@ -49,16 +48,10 @@ def instructor_registration(online, transportation="", traveling_from=""):
     values["travel_doc_type"] = ("Passport" if raw_doc == "Passport" else "ID Card") if raw_doc else ""
     values["citizenships"] = [token for token in (online.get("citizenships") or [])
                                if token.casefold() not in {"world", "europe & eurasia"}]
-    return values
+    return normalize_instructor_record(values)
 
 
 def country_from_citizenships(values) -> str:
     """Suggest a country only when the recorded citizenships identify one."""
-    countries = {}
-    for token in _split_multi_country(values or []):
-        if token.casefold() in {"none", "nan", "n/a", "unknown", "-", "world"}:
-            continue
-        resolved = resolve_country_flexible(token)
-        key = resolved["cid"] if resolved else participant_name_key(token)
-        countries[key] = resolved["country"] if resolved else token
-    return next(iter(countries.values())) if len(countries) == 1 else ""
+    countries = instructor_citizenship_labels(values)
+    return countries[0] if len(countries) == 1 else ""

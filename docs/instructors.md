@@ -13,6 +13,11 @@ The registration import also retains gender, date/place/country of birth,
 citizenships, diet, unit, rank, international authority and biography in the
 instructor profile. Supplied values use the same date, email, phone and gender
 conventions as participants; legacy profiles can omit those fields.
+Instructor representing country, birth country and citizenships use the display
+labels from `countries`, including the region. Instructor-only aliases such as
+REPUBLIKA HRVATSKA and REPUBLIC OF CROATIA resolve to the Croatia record.
+Country-only document issuers are normalized too; issuing agencies and cities
+remain free text. This does not change participant country processing.
 Instructors are kept separate from participants, facilitators and technicians.
 An instructor can still be a participant when also listed in a country table.
 
@@ -111,3 +116,18 @@ instructor/event index. It does not manufacture historical travel/banking
 details, overwrite existing snapshots, or delete data. Registration details
 still require reimporting a source workbook. Normal imports use a deterministic
 snapshot `_id` to enforce pair uniqueness even before optional index setup.
+
+Existing instructor documents display canonical labels immediately after
+deployment. Reimporting matches country aliases to the existing instructor ID,
+retaining event and snapshot links; ambiguous matches require review. Country
+search also recognizes aliases still stored in legacy documents.
+To normalize the stored labels in place, an optional migration is available:
+
+```sh
+PYTHONPATH=. python migrations/004_normalize_instructor_countries.py
+PYTHONPATH=. python migrations/004_normalize_instructor_countries.py --apply
+```
+
+It touches only country fields in `instructors` and country-only document issuers
+in `instructor_events`. It retains IDs, links and review flags and leaves all
+participant collections untouched.

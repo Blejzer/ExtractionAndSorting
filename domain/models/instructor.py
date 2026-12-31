@@ -8,6 +8,7 @@ from pydantic import BaseModel, EmailStr, Field, TypeAdapter, field_validator
 from utils.names import normalize_name, participant_name_key
 from utils.dates import normalize_dob
 from utils.normalize_phones import normalize_phone
+from utils.instructor_countries import instructor_country_label, instructor_citizenship_labels
 
 
 INSTRUCTOR_TEXT_FIELDS = ("name", "country", "position", "organization", "email", "phone",
@@ -40,6 +41,11 @@ class Instructor(BaseModel):
     def clean_text(cls, value):
         return " ".join(str(value or "").split())
 
+    @field_validator("country", "birth_country")
+    @classmethod
+    def country_label(cls, value):
+        return instructor_country_label(value)
+
     @field_validator("dob", mode="before")
     @classmethod
     def clean_dob(cls, value):
@@ -51,9 +57,7 @@ class Instructor(BaseModel):
     @field_validator("citizenships", mode="before")
     @classmethod
     def clean_citizenships(cls, value):
-        if isinstance(value, str):
-            value = value.replace(";", ",").split(",")
-        return list(dict.fromkeys(str(item).strip() for item in (value or []) if str(item).strip()))
+        return instructor_citizenship_labels(value)
 
     @field_validator("email")
     @classmethod

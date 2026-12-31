@@ -1,8 +1,9 @@
 """Event-specific instructor registration details."""
 
-from pydantic import Field, model_validator
+from pydantic import Field, model_validator, field_validator
 
 from domain.models.event_participant import EventAttendanceDetails, Transport, DocType
+from utils.instructor_countries import instructor_country_label
 
 
 class InstructorEvent(EventAttendanceDetails):
@@ -23,6 +24,11 @@ class InstructorEvent(EventAttendanceDetails):
             return {key: None if value == "" and key not in {"event_id", "instructor_id"} else value
                     for key, value in data.items()}
         return data
+
+    @field_validator("travel_doc_issued_by")
+    @classmethod
+    def issuer_country(cls, value):
+        return instructor_country_label(value, strict=True) if value else value
 
 
 INSTRUCTOR_EVENT_FIELDS = tuple(key for key in InstructorEvent.model_fields if key not in {"event_id", "instructor_id"})

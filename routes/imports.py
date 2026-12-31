@@ -22,6 +22,7 @@ from repositories.event_repository import EventRepository
 from repositories.participant_repository import ParticipantRepository
 from repositories.participant_event_repository import ParticipantEventRepository
 from services.imports.attendance_review import review_existing_attendance
+from utils.instructor_countries import normalize_instructor_record
 from services.imports.participant_review import annotate_participant_reviews, PROFILE_FIELDS, ReviewMatchError
 from utils.document_dates import document_date_errors
 from utils.transportation import transportation_errors
@@ -261,7 +262,7 @@ def preview(preview_name: str):
     event = data.get("event", {})
     participants = data.get("participants", [])
     participant_events = data.get("participant_events", [])
-    instructors = data.get("instructors", [])
+    instructors = [normalize_instructor_record(record) for record in data.get("instructors", [])]
     for instructor in instructors:
         instructor["_field_errors"] = instructor_errors(instructor)
     existing_event = EventRepository().find_by_eid(event.get("eid", ""))
@@ -348,7 +349,7 @@ def preview(preview_name: str):
                 bool(instructor.get("country_needs_review"))
                 and form.get(f"instructors[{idx}][country_reviewed]") != "1"
             )
-            data["instructors"].append(updated_instructor)
+            data["instructors"].append(normalize_instructor_record(updated_instructor))
         data["participants"] = updated_participants
         data["participants_count"] = len(updated_participants)
         data["participant_events"] = participant_events
